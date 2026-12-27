@@ -2,11 +2,11 @@
 
 Direct-mode control and live telemetry for LEGO Pybricks hubs in TypeScript.
 
-`pybricks-direct` pairs an on-hub MicroPython runtime ([`runtime/runtime.py`](runtime/runtime.py)) with a TypeScript Web Bluetooth host SDK (`src/`) so you can connect to LEGO hubs running [Pybricks](https://pybricks.com/) firmware, control motors, and stream live sensor telemetry directly from TypeScript/JavaScript without writing Python.
+This library pairs an on-hub MicroPython runtime ([`runtime/runtime.py`](runtime/runtime.py)) with a TypeScript Web Bluetooth host SDK (`src/`) so you can connect to LEGO hubs running [Pybricks](https://pybricks.com/) firmware, control motors, and stream live sensor telemetry directly from TypeScript/JavaScript without writing Python.
 
-## Usage (`bun link`)
+## Installation
 
-This library is not published to npm and exports TypeScript source directly (`./src/index.ts`) with no build output (`dist/`). To use it in another Bun project:
+This library is not published to npm and exports TypeScript source directly (`./src/index.ts`). To use it in another Bun project:
 
 1. Clone this repository and register the global link:
    ```bash
@@ -17,12 +17,162 @@ This library is not published to npm and exports TypeScript source directly (`./
    ```bash
    bun link pybricks-direct
    ```
-3. Import from `pybricks-direct`:
-   ```ts
-   import { Hub } from "pybricks-direct"
-   ```
 
-## Project Structure
+## Usage
+
+### Connect over Web Bluetooth
+
+`connectHub` opens the browser's Bluetooth picker, uploads the runtime to the hub if needed, and starts streaming telemetry:
+
+```ts
+import { connectHub, webBluetoothTransport } from "pybricks-direct";
+
+// Must be called from a user gesture (e.g. a button click)
+const hub = await connectHub({
+  transport: webBluetoothTransport(),
+  fastStart: true, // Reuse the on-hub runtime when the hash already matches
+  onFlashProgress: ({ phase, percent }) => {
+    console.log(`${phase}: ${percent}%`);
+  },
+});
+
+console.log(`Connected to ${hub.snapshot.name}`);
+console.log(`Battery: ${hub.battery.percentage}% (${hub.battery.voltageMv} mV)`);
+console.log(
+  `IMU: pitch=${hub.imu.pitch}° roll=${hub.imu.roll}° heading=${hub.imu.heading}°`
+);
+```
+
+### Control motors and status light
+
+Continuous commands (`run`, `dc`, `trackTarget`, `light.on`) coalesce automatically so rapid updates from sliders or gamepads don't back up over BLE. Positioning commands (`runAngle`, `runTarget`, `runUntilStalled`, `stop`) return a `Promise` that resolves when the move finishes:
+
+```ts
+// Set the hub status light (HSV: h 0-360, s 0-100, v 0-100)
+hub.light.on({ h: 200, s: 100, v: 100 });
+
+const motor = hub.motor("A");
+
+// Home against a physical stop (40% duty limit) and zero the encoder
+await motor.runUntilStalled(-300, "coast", 40);
+await motor.resetAngle(0);
+
+// Run to a relative or absolute angle and wait for completion
+await motor.runAngle(600, 360, "hold");
+await motor.runTarget(600, 90, "hold");
+
+// Continuous control (for sliders, joysticks, or drive loops)
+motor.run(400); // Constant speed (deg/s)
+motor.dc(50); // Raw duty cycle (-100 to 100%)
+motor.trackTarget(45); // Smoothly track a moving target angle
+
+await motor.stop("brake");
+hub.light.off();
+```
+
+### Subscribe to live telemetry
+
+`hub.subscribe` fires with a new `HubSnapshot` whenever motor states, sensor readings, battery, IMU, or connected ports change (works directly with React's `useSyncExternalStore`):
+
+```ts
+const unsubscribe = hub.subscribe((snapshot) => {
+  if (snapshot.connectionState === "disconnected") {
+    console.log("Hub disconnected");
+    return;
+  }
+
+  const motorA = snapshot.motors.A;
+  if (motorA) {
+    console.log(
+      `Port A: ${motorA.angle}° @ ${motorA.speed} deg/s (load ${motorA.load})`
+    );
+  }
+
+  const force = snapshot.forceSensors.F;
+  if (force?.pressed) {
+    console.log(`Force sensor: ${force.forceN} N`);
+  }
+
+  const ultrasonic = snapshot.ultrasonicSensors.E;
+  if (ultrasonic) {
+    console.log(`Distance: ${ultrasonic.distanceMm} mm`);
+  }
+
+  const color = snapshot.colorSensors.D;
+  if (color) {
+    console.log(`Color: ${color.colorName} (reflection ${color.reflection}%)`);
+  }
+});
+```
+
+### Stopping and disconnecting
+
+```ts
+// Stop or restart the on-hub runtime while keeping the BLE connection open
+await hub.stopProgram();
+await hub.startProgram();
+
+// Stop the runtime and disconnect BLE (or call hub.shutdown() to power off the hub)
+unsubscribe();
+await hub.disconnect();
+```
+
+### Simulate a hub without hardware
+
+Use `createSimulatedTransport` to run the same `Hub` API against an in-memory hub for demos, UI work, and tests:
+
+```ts
+import {
+  DEVICE_TYPE,
+  connectHub,
+  createSimulatedTransport,
+} from "pybricks-direct";
+
+const transport = createSimulatedTransport({
+  name: "Demo Technic Hub",
+  devices: [
+    DEVICE_TYPE.MOTOR,
+    DEVICE_TYPE.COLOR_DISTANCE_SENSOR,
+    DEVICE_TYPE.MOTOR,
+    DEVICE_TYPE.COLOR_SENSOR,
+    DEVICE_TYPE.ULTRASONIC_SENSOR,
+    DEVICE_TYPE.FORCE_SENSOR,
+  ],
+});
+
+const hub = await connectHub({ transport, fastStart: true });
+await hub.motor("A").runAngle(500, 180);
+await hub.disconnect();
+```
+
+### Persist motor angles across reboots
+
+Pybricks resets motor angles to `[-180°, 179°]` on reboot. If you need multi-turn positions to survive a reboot, `attachAnglePersistence` saves angles and restores them on reconnect as long as the motor hasn't moved beyond `toleranceDeg`:
+
+```ts
+import {
+  attachAnglePersistence,
+  createLocalStorageAngleStore,
+} from "pybricks-direct";
+
+const persistence = attachAnglePersistence(hub, {
+  store: createLocalStorageAngleStore(),
+  toleranceDeg: 5,
+});
+
+const restore = await persistence.ready;
+console.log("Angle restore status:", restore.status, restore.restoredPorts);
+
+// Later, when disconnecting:
+await persistence.saveNow();
+persistence.dispose();
+```
+
+---
+
+## Development
+
+### Project Structure
 
 - [`runtime/runtime.py`](runtime/runtime.py) — On-hub MicroPython control runtime uploaded to Pybricks hubs
 - [`runtime/build.ts`](runtime/build.ts) — Cross-compiles `runtime.py` via `@pybricks/mpy-cross-v6` into [`src/generated/runtime.ts`](src/generated/runtime.ts)
@@ -32,7 +182,7 @@ This library is not published to npm and exports TypeScript source directly (`./
 - [`src/devices`](src/devices) — High-level `Hub`, motor, sensor, and simulated hub APIs
 - [`src/persistence`](src/persistence) — Hub persistence helpers
 
-## Development
+### Scripts
 
 ```bash
 bun install
