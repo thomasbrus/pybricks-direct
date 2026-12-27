@@ -52,9 +52,7 @@ const hub = await connectHub({
 
 console.log(`Connected to ${hub.snapshot.name}`);
 console.log(`Battery: ${hub.battery.percentage}% (${hub.battery.voltageMv} mV)`);
-console.log(
-  `IMU: pitch=${hub.imu.pitch}° roll=${hub.imu.roll}° heading=${hub.imu.heading}°`
-);
+console.log(`IMU: pitch=${hub.imu.pitch}° roll=${hub.imu.roll}° heading=${hub.imu.heading}°`);
 ```
 
 ### Control motors and status light
@@ -97,9 +95,7 @@ const unsubscribe = hub.subscribe((snapshot) => {
 
   const motorA = snapshot.motors.A;
   if (motorA) {
-    console.log(
-      `Port A: ${motorA.angle}° @ ${motorA.speed} deg/s (load ${motorA.load})`
-    );
+    console.log(`Port A: ${motorA.angle}° @ ${motorA.speed} deg/s (load ${motorA.load})`);
   }
 
   const force = snapshot.forceSensors.F;
