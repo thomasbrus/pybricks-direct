@@ -6,14 +6,28 @@ This library pairs an on-hub MicroPython runtime ([`runtime/runtime.py`](runtime
 
 ## Installation
 
-This library is not published to npm and exports TypeScript source directly (`./src/index.ts`). To use it in another Bun project:
+This library is not published to npm and exports TypeScript source directly (`./src/index.ts`). Install it directly from GitHub in any Bun project:
 
-1. Clone this repository and register the global link:
+```bash
+bun add github:thomasbrus/pybricks-direct
+```
+
+Pull newer commits with:
+
+```bash
+bun update pybricks-direct
+```
+
+### Local development with `bun link`
+
+When actively editing `pybricks-direct` alongside a consuming app, you can temporarily link your local checkout instead:
+
+1. In this repository, register the global link:
    ```bash
    bun install
    bun link
    ```
-2. In your consuming Bun project, link the package:
+2. In your consuming project, link the local package:
    ```bash
    bun link pybricks-direct
    ```
