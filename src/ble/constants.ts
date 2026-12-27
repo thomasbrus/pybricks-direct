@@ -1,7 +1,8 @@
-export const PYBRICKS_SERVICE_UUID = "c5f50001-8280-46da-89f4-6d8051e4aeef"
-export const PYBRICKS_CONTROL_CHAR_UUID = "c5f50002-8280-46da-89f4-6d8051e4aeef"
+export const PYBRICKS_SERVICE_UUID = "c5f50001-8280-46da-89f4-6d8051e4aeef";
+export const PYBRICKS_CONTROL_CHAR_UUID =
+  "c5f50002-8280-46da-89f4-6d8051e4aeef";
 export const PYBRICKS_CAPABILITIES_CHAR_UUID =
-  "c5f50003-8280-46da-89f4-6d8051e4aeef"
+  "c5f50003-8280-46da-89f4-6d8051e4aeef";
 
 export const PYBRICKS_COMMAND = {
   STOP_USER_PROGRAM: 0x00,
@@ -13,14 +14,14 @@ export const PYBRICKS_COMMAND = {
   WRITE_STDIN: 0x06,
   WRITE_APP_DATA: 0x07,
   WRITE_TELEMETRY: 0x08,
-} as const
+} as const;
 
 export const PYBRICKS_EVENT = {
   STATUS_REPORT: 0x00,
   WRITE_STDOUT: 0x01,
   WRITE_APP_DATA: 0x02,
   WRITE_TELEMETRY: 0x03,
-} as const
+} as const;
 
 export const PYBRICKS_STATUS_FLAG = {
   BATTERY_LOW_VOLTAGE_WARNING: 1 << 0,
@@ -38,26 +39,26 @@ export const PYBRICKS_STATUS_FLAG = {
   USB_HOST_CONNECTED: 1 << 12,
   FILE_IO_IN_PROGRESS: 1 << 13,
   TELEMETRY_ACTIVE: 1 << 14,
-} as const
+} as const;
 
 export const PYBRICKS_TELEMETRY_LEVEL = {
   OFF: 0,
   MINIMAL: 1,
   ALL: 2,
-} as const
+} as const;
 
 export type PybricksTelemetryLevel =
-  (typeof PYBRICKS_TELEMETRY_LEVEL)[keyof typeof PYBRICKS_TELEMETRY_LEVEL]
+  (typeof PYBRICKS_TELEMETRY_LEVEL)[keyof typeof PYBRICKS_TELEMETRY_LEVEL];
 
 export const PYBRICKS_TELEMETRY_COMMAND = {
   SET_LEVEL: 0,
   SET_MODE: 1,
-} as const
+} as const;
 
 export const PYBRICKS_TELEMETRY_MANUFACTURER = {
   UNKNOWN: 0,
   LEGO: 1,
-} as const
+} as const;
 
 /** LEGO device type IDs from Pybricks `lib/lego/lego/device.h` and `lump.h`. */
 export const LEGO_DEVICE_TYPE_ID = {
@@ -85,7 +86,7 @@ export const LEGO_DEVICE_TYPE_ID = {
   SPIKE_S_MOTOR: 65,
   TECHNIC_M_ANGULAR_MOTOR: 75,
   TECHNIC_L_ANGULAR_MOTOR: 76,
-} as const
+} as const;
 
 const ROTATION_SENSOR_MOTOR_DEVICE_IDS = new Set<number>([
   LEGO_DEVICE_TYPE_ID.INTERACTIVE_MOTOR,
@@ -97,7 +98,7 @@ const ROTATION_SENSOR_MOTOR_DEVICE_IDS = new Set<number>([
   LEGO_DEVICE_TYPE_ID.SPIKE_S_MOTOR,
   LEGO_DEVICE_TYPE_ID.TECHNIC_M_ANGULAR_MOTOR,
   LEGO_DEVICE_TYPE_ID.TECHNIC_L_ANGULAR_MOTOR,
-])
+]);
 
 /** Motors with built-in absolute encoders that report physical [-180°, 179°] on boot. */
 const ABSOLUTE_ENCODER_MOTOR_DEVICE_IDS = new Set<number>([
@@ -108,7 +109,7 @@ const ABSOLUTE_ENCODER_MOTOR_DEVICE_IDS = new Set<number>([
   LEGO_DEVICE_TYPE_ID.SPIKE_S_MOTOR,
   LEGO_DEVICE_TYPE_ID.TECHNIC_M_ANGULAR_MOTOR,
   LEGO_DEVICE_TYPE_ID.TECHNIC_L_ANGULAR_MOTOR,
-])
+]);
 
 const LEGO_DEVICE_NAMES: Record<number, string> = {
   [LEGO_DEVICE_TYPE_ID.NONE]: "Empty",
@@ -135,16 +136,16 @@ const LEGO_DEVICE_NAMES: Record<number, string> = {
   [LEGO_DEVICE_TYPE_ID.SPIKE_S_MOTOR]: "SPIKE Small Motor",
   [LEGO_DEVICE_TYPE_ID.TECHNIC_M_ANGULAR_MOTOR]: "Technic Medium Angular Motor",
   [LEGO_DEVICE_TYPE_ID.TECHNIC_L_ANGULAR_MOTOR]: "Technic Large Angular Motor",
-}
+};
 
 export function isMotorWithRotationSensorDeviceId(deviceId: number): boolean {
-  return ROTATION_SENSOR_MOTOR_DEVICE_IDS.has(deviceId)
+  return ROTATION_SENSOR_MOTOR_DEVICE_IDS.has(deviceId);
 }
 
 export function isAbsoluteEncoderMotorDeviceId(deviceId: number): boolean {
-  return ABSOLUTE_ENCODER_MOTOR_DEVICE_IDS.has(deviceId)
+  return ABSOLUTE_ENCODER_MOTOR_DEVICE_IDS.has(deviceId);
 }
 
 export function getLegoDeviceName(deviceId: number): string {
-  return LEGO_DEVICE_NAMES[deviceId] ?? `Device #${deviceId}`
+  return LEGO_DEVICE_NAMES[deviceId] ?? `Device #${deviceId}`;
 }

@@ -7,13 +7,13 @@ export {
   attachAnglePersistence,
   evaluateAngleRestore,
   wrap180,
-} from "./angle-persistence"
+} from "./angle-persistence";
 export {
   DEFAULT_ANGLE_STORAGE_KEY_PREFIX,
   createLocalStorageAngleStore,
   createMemoryAngleStore,
   type LocalStorageAngleStoreOptions,
-} from "./store"
+} from "./store";
 export type {
   AnglePersistenceHandle,
   AngleRestorePolicy,
@@ -27,4 +27,4 @@ export type {
   PortRestoreStatus,
   StoredHubAngles,
   StoredMotorAngle,
-} from "./types"
+} from "./types";

@@ -1,5 +1,5 @@
-export const FRAME_SYNC = 0xaa
-export const PROTOCOL_VERSION = 1
+export const FRAME_SYNC = 0xaa;
+export const PROTOCOL_VERSION = 1;
 
 export const HOST_OPCODE = {
   PING: 0x01,
@@ -14,18 +14,18 @@ export const HOST_OPCODE = {
   MOTOR_TRACK_TARGET: 0x35,
   MOTOR_RUN_TARGET: 0x36,
   MOTOR_RUN_UNTIL_STALLED: 0x37,
-} as const
+} as const;
 
-export type HostOpcode = (typeof HOST_OPCODE)[keyof typeof HOST_OPCODE]
+export type HostOpcode = (typeof HOST_OPCODE)[keyof typeof HOST_OPCODE];
 
 export const STOP_MODE = {
   coast: 0,
   brake: 1,
   hold: 2,
-} as const
+} as const;
 
-export type StopModeName = keyof typeof STOP_MODE
-export type StopModeCode = (typeof STOP_MODE)[StopModeName]
+export type StopModeName = keyof typeof STOP_MODE;
+export type StopModeCode = (typeof STOP_MODE)[StopModeName];
 
 export const TELEMETRY_PACKET = {
   HELLO: 0x01,
@@ -40,19 +40,19 @@ export const TELEMETRY_PACKET = {
   COLOR_SENSOR_STATE: 0x31,
   ULTRASONIC_SENSOR_STATE: 0x32,
   COLOR_DISTANCE_SENSOR_STATE: 0x33,
-} as const
+} as const;
 
 export type TelemetryPacketId =
-  (typeof TELEMETRY_PACKET)[keyof typeof TELEMETRY_PACKET]
+  (typeof TELEMETRY_PACKET)[keyof typeof TELEMETRY_PACKET];
 
 export const ACK_STATUS = {
   ACK: 0,
   DONE: 1,
   ERR: 2,
   CANCELLED: 3,
-} as const
+} as const;
 
-export type AckStatusCode = (typeof ACK_STATUS)[keyof typeof ACK_STATUS]
+export type AckStatusCode = (typeof ACK_STATUS)[keyof typeof ACK_STATUS];
 
 export const HUB_TYPE = {
   UNKNOWN: 0,
@@ -62,9 +62,9 @@ export const HUB_TYPE = {
   PRIME_HUB: 4,
   INVENTOR_HUB: 5,
   ESSENTIAL_HUB: 6,
-} as const
+} as const;
 
-export type HubTypeCode = (typeof HUB_TYPE)[keyof typeof HUB_TYPE]
+export type HubTypeCode = (typeof HUB_TYPE)[keyof typeof HUB_TYPE];
 
 export const DEVICE_TYPE = {
   NONE: 0,
@@ -75,18 +75,18 @@ export const DEVICE_TYPE = {
   ULTRASONIC_SENSOR: 5,
   COLOR_DISTANCE_SENSOR: 6,
   UNKNOWN: 255,
-} as const
+} as const;
 
-export type DeviceTypeCode = (typeof DEVICE_TYPE)[keyof typeof DEVICE_TYPE]
+export type DeviceTypeCode = (typeof DEVICE_TYPE)[keyof typeof DEVICE_TYPE];
 
 export const FORCE_SENSOR_FLAG = {
   TOUCHED: 1 << 0,
   PRESSED: 1 << 1,
-} as const
+} as const;
 
 export const ULTRASONIC_SENSOR_FLAG = {
   PRESENCE: 1 << 0,
-} as const
+} as const;
 
 export const SENSOR_COLOR = {
   NONE: 0,
@@ -101,9 +101,9 @@ export const SENSOR_COLOR = {
   VIOLET: 9,
   MAGENTA: 10,
   GRAY: 11,
-} as const
+} as const;
 
-export type SensorColorCode = (typeof SENSOR_COLOR)[keyof typeof SENSOR_COLOR]
+export type SensorColorCode = (typeof SENSOR_COLOR)[keyof typeof SENSOR_COLOR];
 
 const SENSOR_COLOR_NAMES: Record<number, string> = {
   [SENSOR_COLOR.NONE]: "None",
@@ -118,32 +118,32 @@ const SENSOR_COLOR_NAMES: Record<number, string> = {
   [SENSOR_COLOR.VIOLET]: "Violet",
   [SENSOR_COLOR.MAGENTA]: "Magenta",
   [SENSOR_COLOR.GRAY]: "Gray",
-}
+};
 
 export function getSensorColorName(code: number): string {
-  return SENSOR_COLOR_NAMES[code] ?? "None"
+  return SENSOR_COLOR_NAMES[code] ?? "None";
 }
 
 export const MOTOR_STATE_FLAG = {
   STALLED: 1 << 0,
   BUSY: 1 << 1,
-} as const
+} as const;
 
-export const PORT_NAMES = ["A", "B", "C", "D", "E", "F"] as const
-export type PortName = (typeof PORT_NAMES)[number]
+export const PORT_NAMES = ["A", "B", "C", "D", "E", "F"] as const;
+export type PortName = (typeof PORT_NAMES)[number];
 
 export function portNameToIndex(port: PortName): number {
-  const index = PORT_NAMES.indexOf(port)
+  const index = PORT_NAMES.indexOf(port);
   if (index === -1) {
-    throw new Error(`Invalid port name: ${String(port)}`)
+    throw new Error(`Invalid port name: ${String(port)}`);
   }
-  return index
+  return index;
 }
 
 export function portIndexToName(index: number): PortName {
-  const name = PORT_NAMES[index]
+  const name = PORT_NAMES[index];
   if (!name) {
-    throw new Error(`Invalid port index: ${index}`)
+    throw new Error(`Invalid port index: ${index}`);
   }
-  return name
+  return name;
 }

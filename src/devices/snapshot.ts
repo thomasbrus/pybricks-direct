@@ -1,4 +1,4 @@
-import { LEGO_DEVICE_TYPE_ID } from "../ble/constants"
+import { LEGO_DEVICE_TYPE_ID } from "../ble/constants";
 import {
   DEVICE_TYPE,
   HUB_TYPE,
@@ -8,140 +8,140 @@ import {
   type HubTypeCode,
   type PortName,
   type SensorColorCode,
-} from "../protocol/constants"
+} from "../protocol/constants";
 
 export type HubConnectionState =
-  "connecting" | "flashing" | "connected" | "disconnected"
+  "connecting" | "flashing" | "connected" | "disconnected";
 
 export interface HubBatterySnapshot {
-  readonly voltageMv: number
-  readonly percentage: number
+  readonly voltageMv: number;
+  readonly percentage: number;
 }
 
 export interface HubImuSnapshot {
-  readonly pitch: number
-  readonly roll: number
-  readonly heading: number
+  readonly pitch: number;
+  readonly roll: number;
+  readonly heading: number;
 }
 
 export interface HubLightSnapshot {
-  readonly on: boolean
-  readonly h: number
-  readonly s: number
-  readonly v: number
+  readonly on: boolean;
+  readonly h: number;
+  readonly s: number;
+  readonly v: number;
 }
 
 export interface MotorLimitsSnapshot {
-  readonly speed: number
-  readonly acceleration: number
-  readonly torque: number
+  readonly speed: number;
+  readonly acceleration: number;
+  readonly torque: number;
 }
 
 export interface MotorSnapshot {
-  readonly port: PortName
-  readonly angle: number
-  readonly speed: number
-  readonly load: number
-  readonly stalled: boolean
-  readonly busy: boolean
-  readonly limits: MotorLimitsSnapshot | null
+  readonly port: PortName;
+  readonly angle: number;
+  readonly speed: number;
+  readonly load: number;
+  readonly stalled: boolean;
+  readonly busy: boolean;
+  readonly limits: MotorLimitsSnapshot | null;
   /** True once runtime `MOTOR_STATE` telemetry has been received for the current program run. */
-  readonly hasTelemetry?: boolean
+  readonly hasTelemetry?: boolean;
   /** Signed offset (`physical_raw - angle`, wrapped to `[-180, 179]`) updated on `resetAngle()`. */
-  readonly rawOffset?: number
-  readonly deviceId?: number
-  readonly deviceName?: string
+  readonly rawOffset?: number;
+  readonly deviceId?: number;
+  readonly deviceName?: string;
 }
 
 export interface ForceSensorSnapshot {
-  readonly port: PortName
-  readonly forceN: number
-  readonly distanceMm: number
-  readonly pressed: boolean
-  readonly touched: boolean
-  readonly peakForceN: number
-  readonly deviceId: number
-  readonly deviceName: string
+  readonly port: PortName;
+  readonly forceN: number;
+  readonly distanceMm: number;
+  readonly pressed: boolean;
+  readonly touched: boolean;
+  readonly peakForceN: number;
+  readonly deviceId: number;
+  readonly deviceName: string;
 }
 
 export interface ColorSensorSnapshot {
-  readonly port: PortName
-  readonly h: number
-  readonly s: number
-  readonly v: number
-  readonly reflection: number
-  readonly colorCode: SensorColorCode
-  readonly colorName: string
-  readonly deviceId: number
-  readonly deviceName: string
+  readonly port: PortName;
+  readonly h: number;
+  readonly s: number;
+  readonly v: number;
+  readonly reflection: number;
+  readonly colorCode: SensorColorCode;
+  readonly colorName: string;
+  readonly deviceId: number;
+  readonly deviceName: string;
 }
 
 export interface UltrasonicSensorSnapshot {
-  readonly port: PortName
-  readonly distanceMm: number
-  readonly minDistanceMm: number
-  readonly presence: boolean
-  readonly deviceId: number
-  readonly deviceName: string
+  readonly port: PortName;
+  readonly distanceMm: number;
+  readonly minDistanceMm: number;
+  readonly presence: boolean;
+  readonly deviceId: number;
+  readonly deviceName: string;
 }
 
 export interface ColorDistanceSensorSnapshot {
-  readonly port: PortName
-  readonly h: number
-  readonly s: number
-  readonly v: number
-  readonly reflection: number
-  readonly distancePct: number
-  readonly colorCode: SensorColorCode
-  readonly colorName: string
-  readonly deviceId: number
-  readonly deviceName: string
+  readonly port: PortName;
+  readonly h: number;
+  readonly s: number;
+  readonly v: number;
+  readonly reflection: number;
+  readonly distancePct: number;
+  readonly colorCode: SensorColorCode;
+  readonly colorName: string;
+  readonly deviceId: number;
+  readonly deviceName: string;
 }
 
 export interface NativePortTelemetrySnapshot {
-  readonly port: PortName
-  readonly manufacturer: number
-  readonly deviceId: number
-  readonly deviceName: string
-  readonly mode: number
-  readonly payload: Uint8Array
+  readonly port: PortName;
+  readonly manufacturer: number;
+  readonly deviceId: number;
+  readonly deviceName: string;
+  readonly mode: number;
+  readonly payload: Uint8Array;
 }
 
 export interface HubSnapshot {
-  readonly name: string
-  readonly connectionState: HubConnectionState
-  readonly programRunning: boolean
-  readonly hubType: HubTypeCode
-  readonly protocolVersion: number
-  readonly runtimeHash: number
-  readonly flashedOnConnect: boolean
-  readonly nativeTelemetryActive: boolean
-  readonly watchdogTripped: boolean
-  readonly battery: HubBatterySnapshot
-  readonly imu: HubImuSnapshot
-  readonly light: HubLightSnapshot
-  readonly ports: Readonly<Partial<Record<PortName, DeviceTypeCode>>>
+  readonly name: string;
+  readonly connectionState: HubConnectionState;
+  readonly programRunning: boolean;
+  readonly hubType: HubTypeCode;
+  readonly protocolVersion: number;
+  readonly runtimeHash: number;
+  readonly flashedOnConnect: boolean;
+  readonly nativeTelemetryActive: boolean;
+  readonly watchdogTripped: boolean;
+  readonly battery: HubBatterySnapshot;
+  readonly imu: HubImuSnapshot;
+  readonly light: HubLightSnapshot;
+  readonly ports: Readonly<Partial<Record<PortName, DeviceTypeCode>>>;
   readonly nativePorts: Readonly<
     Partial<Record<PortName, NativePortTelemetrySnapshot>>
-  >
-  readonly motors: Readonly<Partial<Record<PortName, MotorSnapshot>>>
+  >;
+  readonly motors: Readonly<Partial<Record<PortName, MotorSnapshot>>>;
   readonly forceSensors: Readonly<
     Partial<Record<PortName, ForceSensorSnapshot>>
-  >
+  >;
   readonly colorSensors: Readonly<
     Partial<Record<PortName, ColorSensorSnapshot>>
-  >
+  >;
   readonly ultrasonicSensors: Readonly<
     Partial<Record<PortName, UltrasonicSensorSnapshot>>
-  >
+  >;
   readonly colorDistanceSensors: Readonly<
     Partial<Record<PortName, ColorDistanceSensorSnapshot>>
-  >
-  readonly stdout: readonly string[]
-  readonly lastUpdatedAt: number
+  >;
+  readonly stdout: readonly string[];
+  readonly lastUpdatedAt: number;
 }
 
-export type SnapshotListener = (snapshot: HubSnapshot) => void
+export type SnapshotListener = (snapshot: HubSnapshot) => void;
 
 export function createInitialSnapshot(
   name: string,
@@ -151,20 +151,20 @@ export function createInitialSnapshot(
   devices: readonly DeviceTypeCode[] = [],
   flashedOnConnect = false
 ): HubSnapshot {
-  const ports: Partial<Record<PortName, DeviceTypeCode>> = {}
-  const motors: Partial<Record<PortName, MotorSnapshot>> = {}
-  const forceSensors: Partial<Record<PortName, ForceSensorSnapshot>> = {}
-  const colorSensors: Partial<Record<PortName, ColorSensorSnapshot>> = {}
+  const ports: Partial<Record<PortName, DeviceTypeCode>> = {};
+  const motors: Partial<Record<PortName, MotorSnapshot>> = {};
+  const forceSensors: Partial<Record<PortName, ForceSensorSnapshot>> = {};
+  const colorSensors: Partial<Record<PortName, ColorSensorSnapshot>> = {};
   const ultrasonicSensors: Partial<Record<PortName, UltrasonicSensorSnapshot>> =
-    {}
+    {};
   const colorDistanceSensors: Partial<
     Record<PortName, ColorDistanceSensorSnapshot>
-  > = {}
+  > = {};
 
   for (let i = 0; i < devices.length && i < PORT_NAMES.length; i++) {
-    const port = PORT_NAMES[i]!
-    const deviceType = devices[i]!
-    ports[port] = deviceType
+    const port = PORT_NAMES[i]!;
+    const deviceType = devices[i]!;
+    ports[port] = deviceType;
     if (deviceType === DEVICE_TYPE.MOTOR) {
       motors[port] = {
         port,
@@ -176,7 +176,7 @@ export function createInitialSnapshot(
         limits: null,
         hasTelemetry: false,
         rawOffset: 0,
-      }
+      };
     } else if (deviceType === DEVICE_TYPE.FORCE_SENSOR) {
       forceSensors[port] = {
         port,
@@ -187,7 +187,7 @@ export function createInitialSnapshot(
         peakForceN: 0,
         deviceId: LEGO_DEVICE_TYPE_ID.SPIKE_FORCE_SENSOR,
         deviceName: "Force Sensor",
-      }
+      };
     } else if (deviceType === DEVICE_TYPE.COLOR_SENSOR) {
       colorSensors[port] = {
         port,
@@ -199,7 +199,7 @@ export function createInitialSnapshot(
         colorName: "None",
         deviceId: LEGO_DEVICE_TYPE_ID.SPIKE_COLOR_SENSOR,
         deviceName: "Color Sensor",
-      }
+      };
     } else if (deviceType === DEVICE_TYPE.ULTRASONIC_SENSOR) {
       ultrasonicSensors[port] = {
         port,
@@ -208,7 +208,7 @@ export function createInitialSnapshot(
         presence: false,
         deviceId: LEGO_DEVICE_TYPE_ID.SPIKE_ULTRASONIC_SENSOR,
         deviceName: "Ultrasonic Sensor",
-      }
+      };
     } else if (deviceType === DEVICE_TYPE.COLOR_DISTANCE_SENSOR) {
       colorDistanceSensors[port] = {
         port,
@@ -221,7 +221,7 @@ export function createInitialSnapshot(
         colorName: "None",
         deviceId: LEGO_DEVICE_TYPE_ID.COLOR_DIST_SENSOR,
         deviceName: "Color and Distance Sensor",
-      }
+      };
     }
   }
 
@@ -247,36 +247,36 @@ export function createInitialSnapshot(
     colorDistanceSensors,
     stdout: [],
     lastUpdatedAt: Date.now(),
-  }
+  };
 }
 
 export class SnapshotStore {
-  private current: HubSnapshot
-  private readonly listeners = new Set<SnapshotListener>()
+  private current: HubSnapshot;
+  private readonly listeners = new Set<SnapshotListener>();
 
   constructor(initial: HubSnapshot) {
-    this.current = initial
+    this.current = initial;
   }
 
   getSnapshot(): HubSnapshot {
-    return this.current
+    return this.current;
   }
 
   update(updater: (prev: HubSnapshot) => HubSnapshot): void {
-    const next = updater(this.current)
+    const next = updater(this.current);
     if (next === this.current) {
-      return
+      return;
     }
-    this.current = next
+    this.current = next;
     for (const listener of this.listeners) {
-      listener(this.current)
+      listener(this.current);
     }
   }
 
   subscribe(listener: SnapshotListener): () => void {
-    this.listeners.add(listener)
+    this.listeners.add(listener);
     return () => {
-      this.listeners.delete(listener)
-    }
+      this.listeners.delete(listener);
+    };
   }
 }

@@ -1,20 +1,20 @@
-import { PORT_NAMES, type PortName } from "../protocol/constants"
-import type { AngleStore, StoredHubAngles, StoredMotorAngle } from "./types"
+import { PORT_NAMES, type PortName } from "../protocol/constants";
+import type { AngleStore, StoredHubAngles, StoredMotorAngle } from "./types";
 
-export const DEFAULT_ANGLE_STORAGE_KEY_PREFIX = "pybricks-client:motor-angles:"
+export const DEFAULT_ANGLE_STORAGE_KEY_PREFIX = "pybricks-client:motor-angles:";
 
 export interface LocalStorageAngleStoreOptions {
-  readonly keyPrefix?: string
-  readonly storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">
+  readonly keyPrefix?: string;
+  readonly storage?: Pick<Storage, "getItem" | "setItem" | "removeItem">;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null
+  return typeof value === "object" && value !== null;
 }
 
 function parseStoredHubAngles(raw: string): StoredHubAngles | null {
   try {
-    const parsed: unknown = JSON.parse(raw)
+    const parsed: unknown = JSON.parse(raw);
     if (
       !isRecord(parsed) ||
       parsed.version !== 1 ||
@@ -22,14 +22,14 @@ function parseStoredHubAngles(raw: string): StoredHubAngles | null {
       !Number.isFinite(parsed.updatedAt) ||
       !isRecord(parsed.motors)
     ) {
-      return null
+      return null;
     }
 
-    const motors: Partial<Record<PortName, StoredMotorAngle>> = {}
+    const motors: Partial<Record<PortName, StoredMotorAngle>> = {};
     for (const port of PORT_NAMES) {
-      const entry = parsed.motors[port]
+      const entry = parsed.motors[port];
       if (entry === undefined) {
-        continue
+        continue;
       }
       if (
         !isRecord(entry) ||
@@ -38,97 +38,97 @@ function parseStoredHubAngles(raw: string): StoredHubAngles | null {
         typeof entry.expectedRawAngle !== "number" ||
         !Number.isFinite(entry.expectedRawAngle)
       ) {
-        return null
+        return null;
       }
       if (
         entry.deviceId !== undefined &&
         (typeof entry.deviceId !== "number" || !Number.isFinite(entry.deviceId))
       ) {
-        return null
+        return null;
       }
       motors[port] = {
         angle: entry.angle,
         expectedRawAngle: entry.expectedRawAngle,
         ...(entry.deviceId !== undefined ? { deviceId: entry.deviceId } : {}),
-      }
+      };
     }
 
     return {
       version: 1,
       updatedAt: parsed.updatedAt,
       motors,
-    }
+    };
   } catch {
-    return null
+    return null;
   }
 }
 
 export function createMemoryAngleStore(
   initial: Readonly<Record<string, StoredHubAngles>> = {}
 ): AngleStore {
-  const entries = new Map<string, StoredHubAngles>(Object.entries(initial))
+  const entries = new Map<string, StoredHubAngles>(Object.entries(initial));
   return {
     load(hubId) {
-      return entries.get(hubId) ?? null
+      return entries.get(hubId) ?? null;
     },
     save(hubId, record) {
-      entries.set(hubId, record)
+      entries.set(hubId, record);
     },
     clear(hubId) {
-      entries.delete(hubId)
+      entries.delete(hubId);
     },
-  }
+  };
 }
 
 function resolveDefaultStorage():
   Pick<Storage, "getItem" | "setItem" | "removeItem"> | undefined {
   try {
     if (typeof globalThis !== "undefined" && "localStorage" in globalThis) {
-      return globalThis.localStorage
+      return globalThis.localStorage;
     }
   } catch {
     // Accessing localStorage can throw in restricted browser contexts.
   }
-  return undefined
+  return undefined;
 }
 
 export function createLocalStorageAngleStore(
   options: LocalStorageAngleStoreOptions = {}
 ): AngleStore {
-  const keyPrefix = options.keyPrefix ?? DEFAULT_ANGLE_STORAGE_KEY_PREFIX
-  const storage = options.storage ?? resolveDefaultStorage()
+  const keyPrefix = options.keyPrefix ?? DEFAULT_ANGLE_STORAGE_KEY_PREFIX;
+  const storage = options.storage ?? resolveDefaultStorage();
 
   return {
     load(hubId) {
       if (!storage) {
-        return null
+        return null;
       }
       try {
-        const raw = storage.getItem(`${keyPrefix}${hubId}`)
-        return raw ? parseStoredHubAngles(raw) : null
+        const raw = storage.getItem(`${keyPrefix}${hubId}`);
+        return raw ? parseStoredHubAngles(raw) : null;
       } catch {
-        return null
+        return null;
       }
     },
     save(hubId, record) {
       if (!storage) {
-        return
+        return;
       }
       try {
-        storage.setItem(`${keyPrefix}${hubId}`, JSON.stringify(record))
+        storage.setItem(`${keyPrefix}${hubId}`, JSON.stringify(record));
       } catch {
         // Ignore quota / private-browsing storage write errors.
       }
     },
     clear(hubId) {
       if (!storage) {
-        return
+        return;
       }
       try {
-        storage.removeItem(`${keyPrefix}${hubId}`)
+        storage.removeItem(`${keyPrefix}${hubId}`);
       } catch {
         // Ignore storage removal errors.
       }
     },
-  }
+  };
 }

@@ -6,12 +6,12 @@ import {
   getLegoDeviceName,
   isMotorWithRotationSensorDeviceId,
   type PybricksTelemetryLevel,
-} from "../ble/constants"
+} from "../ble/constants";
 import {
   ensureRuntimeRunning,
   stopUserProgram,
   type FlashProgress,
-} from "../ble/flasher"
+} from "../ble/flasher";
 import {
   StdoutTelemetryDemuxer,
   decodeNativeForceSensorTelemetry,
@@ -23,13 +23,13 @@ import {
   type HubCapabilities,
   type HubPnpId,
   type NativeTelemetryMessage,
-} from "../ble/notifications"
+} from "../ble/notifications";
 import {
   decodeTelemetryPacket,
   encodeShutdownPayload,
   type AckPacket,
   type HelloPacket,
-} from "../protocol/codec"
+} from "../protocol/codec";
 import {
   DEVICE_TYPE,
   HOST_OPCODE,
@@ -39,30 +39,30 @@ import {
   portIndexToName,
   type DeviceTypeCode,
   type PortName,
-} from "../protocol/constants"
-import { CommandScheduler } from "../protocol/scheduler"
-import type { BleTransport } from "../transport/types"
-import { HubBattery, HubImu, HubLight, Motor } from "./devices"
+} from "../protocol/constants";
+import { CommandScheduler } from "../protocol/scheduler";
+import type { BleTransport } from "../transport/types";
+import { HubBattery, HubImu, HubLight, Motor } from "./devices";
 import {
   SnapshotStore,
   createInitialSnapshot,
   type HubSnapshot,
   type SnapshotListener,
-} from "./snapshot"
+} from "./snapshot";
 
-const MAX_STDOUT_LINES = 500
+const MAX_STDOUT_LINES = 500;
 
 function clearMotorRuntimeTelemetry(
   motors: HubSnapshot["motors"]
 ): HubSnapshot["motors"] {
   const next: Partial<
     Record<PortName, NonNullable<HubSnapshot["motors"][PortName]>>
-  > = {}
-  let changed = false
+  > = {};
+  let changed = false;
   for (const port of PORT_NAMES) {
-    const motor = motors[port]
+    const motor = motors[port];
     if (!motor) {
-      continue
+      continue;
     }
     if (
       motor.hasTelemetry ||
@@ -70,59 +70,59 @@ function clearMotorRuntimeTelemetry(
       motor.busy ||
       motor.stalled
     ) {
-      changed = true
+      changed = true;
       next[port] = {
         ...motor,
         hasTelemetry: false,
         rawOffset: 0,
         busy: false,
         stalled: false,
-      }
+      };
     } else {
-      next[port] = motor
+      next[port] = motor;
     }
   }
-  return changed ? next : motors
+  return changed ? next : motors;
 }
 
 export interface ConnectHubOptions {
-  transport: BleTransport
-  watchdogTimeoutMs?: number
+  transport: BleTransport;
+  watchdogTimeoutMs?: number;
   /** Try starting slot 0 before uploading to reuse a matching runtime (default: false). */
-  fastStart?: boolean
-  helloTimeoutMs?: number
-  postFlashHelloTimeoutMs?: number
-  onFlashProgress?: (progress: FlashProgress) => void
+  fastStart?: boolean;
+  helloTimeoutMs?: number;
+  postFlashHelloTimeoutMs?: number;
+  onFlashProgress?: (progress: FlashProgress) => void;
 }
 
 export interface DisconnectHubOptions {
   /** Stop the running Pybricks user program before dropping BLE (default: true). */
-  stopProgram?: boolean
+  stopProgram?: boolean;
 }
 
 export interface StartProgramOptions {
   /** Try starting slot 0 before uploading (default: true on an active BLE connection). */
-  fastStart?: boolean
-  helloTimeoutMs?: number
-  postFlashHelloTimeoutMs?: number
-  onFlashProgress?: (progress: FlashProgress) => void
+  fastStart?: boolean;
+  helloTimeoutMs?: number;
+  postFlashHelloTimeoutMs?: number;
+  onFlashProgress?: (progress: FlashProgress) => void;
 }
 
 export class Hub {
-  readonly light: HubLight
-  readonly battery: HubBattery
-  readonly imu: HubImu
-  readonly capabilities: HubCapabilities
-  readonly pnpId: HubPnpId | null
+  readonly light: HubLight;
+  readonly battery: HubBattery;
+  readonly imu: HubImu;
+  readonly capabilities: HubCapabilities;
+  readonly pnpId: HubPnpId | null;
 
-  private readonly transport: BleTransport
-  private readonly scheduler: CommandScheduler
-  private readonly store: SnapshotStore
-  private readonly motorMap = new Map<PortName, Motor>()
-  private readonly unsubNotification: () => void
-  private readonly unsubDisconnect: () => void
-  private readonly stdoutDemuxer = new StdoutTelemetryDemuxer()
-  private stdoutPartial = ""
+  private readonly transport: BleTransport;
+  private readonly scheduler: CommandScheduler;
+  private readonly store: SnapshotStore;
+  private readonly motorMap = new Map<PortName, Motor>();
+  private readonly unsubNotification: () => void;
+  private readonly unsubDisconnect: () => void;
+  private readonly stdoutDemuxer = new StdoutTelemetryDemuxer();
+  private stdoutPartial = "";
 
   constructor(
     transport: BleTransport,
@@ -132,22 +132,22 @@ export class Hub {
     flashedOnConnect: boolean,
     watchdogTimeoutMs: number
   ) {
-    this.transport = transport
-    this.capabilities = capabilities
-    this.pnpId = pnpId
+    this.transport = transport;
+    this.capabilities = capabilities;
+    this.pnpId = pnpId;
 
     const heartbeatIntervalMs = Math.min(
       150,
       Math.max(50, Math.floor(watchdogTimeoutMs / 3))
-    )
+    );
 
     this.scheduler = new CommandScheduler(transport, {
       maxWriteSize: capabilities.maxWriteSize,
       heartbeatIntervalMs,
       onTransportDisconnected: () => {
-        this.handleTransportDisconnect("Hub disconnected")
+        this.handleTransportDisconnect("Hub disconnected");
       },
-    })
+    });
 
     this.store = new SnapshotStore(
       createInitialSnapshot(
@@ -158,52 +158,52 @@ export class Hub {
         hello.devices,
         flashedOnConnect
       )
-    )
+    );
 
-    this.light = new HubLight(this.scheduler, this.store)
-    this.battery = new HubBattery(this.store)
-    this.imu = new HubImu(this.store)
+    this.light = new HubLight(this.scheduler, this.store);
+    this.battery = new HubBattery(this.store);
+    this.imu = new HubImu(this.store);
 
     for (let i = 0; i < hello.devices.length && i < PORT_NAMES.length; i++) {
       if (hello.devices[i] === DEVICE_TYPE.MOTOR) {
-        const port = PORT_NAMES[i]!
-        this.motorMap.set(port, new Motor(port, this.scheduler, this.store))
+        const port = PORT_NAMES[i]!;
+        this.motorMap.set(port, new Motor(port, this.scheduler, this.store));
       }
     }
 
     this.unsubNotification = transport.onNotification((data) => {
-      this.handleNotification(data)
-    })
+      this.handleNotification(data);
+    });
 
     this.unsubDisconnect = transport.onDisconnect(() => {
-      this.handleTransportDisconnect("Hub disconnected")
-    })
+      this.handleTransportDisconnect("Hub disconnected");
+    });
 
-    this.scheduler.startHeartbeat()
+    this.scheduler.startHeartbeat();
   }
 
   get id(): string | undefined {
-    return this.transport.deviceId
+    return this.transport.deviceId;
   }
 
   get snapshot(): HubSnapshot {
-    return this.store.getSnapshot()
+    return this.store.getSnapshot();
   }
 
   subscribe(listener: SnapshotListener): () => void {
-    return this.store.subscribe(listener)
+    return this.store.subscribe(listener);
   }
 
   motor(port: PortName): Motor {
-    const motor = this.motorMap.get(port)
+    const motor = this.motorMap.get(port);
     if (!motor) {
-      throw new Error(`No Motor detected on port ${port}`)
+      throw new Error(`No Motor detected on port ${port}`);
     }
-    return motor
+    return motor;
   }
 
   motors(): Motor[] {
-    return Array.from(this.motorMap.values())
+    return Array.from(this.motorMap.values());
   }
 
   shutdown(): Promise<AckPacket> {
@@ -211,7 +211,7 @@ export class Hub {
       "hub:system",
       HOST_OPCODE.SHUTDOWN,
       encodeShutdownPayload()
-    )
+    );
   }
 
   /**
@@ -219,23 +219,23 @@ export class Hub {
    * (`PBIO_PYBRICKS_COMMAND_WRITE_TELEMETRY` / `SET_LEVEL`).
    */
   setNativeTelemetryLevel(level: PybricksTelemetryLevel): Promise<void> {
-    return this.transport.writeControl(encodeSetTelemetryLevel(level))
+    return this.transport.writeControl(encodeSetTelemetryLevel(level));
   }
 
   clearStdout(): void {
-    this.stdoutPartial = ""
+    this.stdoutPartial = "";
     this.store.update((prev) => ({
       ...prev,
       stdout: [],
       lastUpdatedAt: Date.now(),
-    }))
+    }));
   }
 
   resetForcePeak(port: PortName): void {
     this.store.update((prev) => {
-      const existing = prev.forceSensors[port]
+      const existing = prev.forceSensors[port];
       if (!existing) {
-        return prev
+        return prev;
       }
       return {
         ...prev,
@@ -247,15 +247,15 @@ export class Hub {
           },
         },
         lastUpdatedAt: Date.now(),
-      }
-    })
+      };
+    });
   }
 
   resetUltrasonicMin(port: PortName): void {
     this.store.update((prev) => {
-      const existing = prev.ultrasonicSensors[port]
+      const existing = prev.ultrasonicSensors[port];
       if (!existing) {
-        return prev
+        return prev;
       }
       return {
         ...prev,
@@ -267,27 +267,27 @@ export class Hub {
           },
         },
         lastUpdatedAt: Date.now(),
-      }
-    })
+      };
+    });
   }
 
   /**
    * Stops the running control runtime on the hub while keeping the BLE connection open.
    */
   async stopProgram(): Promise<void> {
-    this.scheduler.stopHeartbeat()
-    this.scheduler.failAllPending(new Error("User program stopped"))
+    this.scheduler.stopHeartbeat();
+    this.scheduler.failAllPending(new Error("User program stopped"));
     if (this.transport.connected) {
-      await stopUserProgram(this.transport, 300)
+      await stopUserProgram(this.transport, 300);
     }
     this.store.update((prev) => {
-      const nextMotors = clearMotorRuntimeTelemetry(prev.motors)
+      const nextMotors = clearMotorRuntimeTelemetry(prev.motors);
       if (
         !prev.programRunning &&
         !prev.watchdogTripped &&
         nextMotors === prev.motors
       ) {
-        return prev
+        return prev;
       }
       return {
         ...prev,
@@ -295,8 +295,8 @@ export class Hub {
         watchdogTripped: false,
         motors: nextMotors,
         lastUpdatedAt: Date.now(),
-      }
-    })
+      };
+    });
   }
 
   /**
@@ -304,7 +304,7 @@ export class Hub {
    */
   async startProgram(options: StartProgramOptions = {}): Promise<void> {
     if (!this.transport.connected) {
-      throw new Error("Cannot start program: hub is disconnected.")
+      throw new Error("Cannot start program: hub is disconnected.");
     }
 
     const { helloPayload, flashed } = await ensureRuntimeRunning(
@@ -316,55 +316,55 @@ export class Hub {
         postFlashHelloTimeoutMs: options.postFlashHelloTimeoutMs,
         onFlashProgress: options.onFlashProgress,
       }
-    )
+    );
 
-    const decoded = decodeTelemetryPacket(helloPayload)
+    const decoded = decodeTelemetryPacket(helloPayload);
     if (!decoded || decoded.type !== "hello") {
-      throw new Error("Failed to decode HELLO packet from hub.")
+      throw new Error("Failed to decode HELLO packet from hub.");
     }
 
     for (let i = 0; i < decoded.devices.length && i < PORT_NAMES.length; i++) {
-      const port = PORT_NAMES[i]!
+      const port = PORT_NAMES[i]!;
       if (decoded.devices[i] === DEVICE_TYPE.MOTOR) {
         if (!this.motorMap.has(port)) {
-          this.motorMap.set(port, new Motor(port, this.scheduler, this.store))
+          this.motorMap.set(port, new Motor(port, this.scheduler, this.store));
         }
       } else {
-        this.motorMap.delete(port)
+        this.motorMap.delete(port);
       }
     }
 
     this.store.update((prev) => {
       const nextPorts: Partial<
         Record<PortName, (typeof prev.ports)[PortName]>
-      > = {}
+      > = {};
       const nextMotors: Partial<
         Record<PortName, (typeof prev.motors)[PortName]>
-      > = {}
+      > = {};
       const nextForceSensors: Partial<
         Record<PortName, (typeof prev.forceSensors)[PortName]>
-      > = {}
+      > = {};
       const nextColorSensors: Partial<
         Record<PortName, (typeof prev.colorSensors)[PortName]>
-      > = {}
+      > = {};
       const nextUltrasonicSensors: Partial<
         Record<PortName, (typeof prev.ultrasonicSensors)[PortName]>
-      > = {}
+      > = {};
       const nextColorDistanceSensors: Partial<
         Record<PortName, (typeof prev.colorDistanceSensors)[PortName]>
-      > = {}
+      > = {};
 
       for (
         let i = 0;
         i < decoded.devices.length && i < PORT_NAMES.length;
         i++
       ) {
-        const port = PORT_NAMES[i]!
-        const deviceType = decoded.devices[i]!
-        const nativeInfo = prev.nativePorts[port]
-        nextPorts[port] = deviceType
+        const port = PORT_NAMES[i]!;
+        const deviceType = decoded.devices[i]!;
+        const nativeInfo = prev.nativePorts[port];
+        nextPorts[port] = deviceType;
         if (deviceType === DEVICE_TYPE.MOTOR) {
-          const prevMotor = prev.motors[port]
+          const prevMotor = prev.motors[port];
           nextMotors[port] =
             prevMotor?.hasTelemetry === true
               ? prevMotor
@@ -390,7 +390,7 @@ export class Hub {
                           deviceName: prevMotor.deviceName,
                         }
                       : {}),
-                }
+                };
         } else if (deviceType === DEVICE_TYPE.FORCE_SENSOR) {
           nextForceSensors[port] = prev.forceSensors[port] ?? {
             port,
@@ -401,7 +401,7 @@ export class Hub {
             peakForceN: 0,
             deviceId: LEGO_DEVICE_TYPE_ID.SPIKE_FORCE_SENSOR,
             deviceName: "Force Sensor",
-          }
+          };
         } else if (deviceType === DEVICE_TYPE.COLOR_SENSOR) {
           nextColorSensors[port] = prev.colorSensors[port] ?? {
             port,
@@ -413,7 +413,7 @@ export class Hub {
             colorName: "None",
             deviceId: LEGO_DEVICE_TYPE_ID.SPIKE_COLOR_SENSOR,
             deviceName: "Color Sensor",
-          }
+          };
         } else if (deviceType === DEVICE_TYPE.ULTRASONIC_SENSOR) {
           nextUltrasonicSensors[port] = prev.ultrasonicSensors[port] ?? {
             port,
@@ -422,7 +422,7 @@ export class Hub {
             presence: false,
             deviceId: LEGO_DEVICE_TYPE_ID.SPIKE_ULTRASONIC_SENSOR,
             deviceName: "Ultrasonic Sensor",
-          }
+          };
         } else if (deviceType === DEVICE_TYPE.COLOR_DISTANCE_SENSOR) {
           nextColorDistanceSensors[port] = prev.colorDistanceSensors[port] ?? {
             port,
@@ -435,7 +435,7 @@ export class Hub {
             colorName: "None",
             deviceId: LEGO_DEVICE_TYPE_ID.COLOR_DIST_SENSOR,
             deviceName: "Color and Distance Sensor",
-          }
+          };
         }
       }
       return {
@@ -453,48 +453,48 @@ export class Hub {
         ultrasonicSensors: nextUltrasonicSensors,
         colorDistanceSensors: nextColorDistanceSensors,
         lastUpdatedAt: Date.now(),
-      }
-    })
+      };
+    });
 
-    this.scheduler.startHeartbeat()
+    this.scheduler.startHeartbeat();
   }
 
   async disconnect(options: DisconnectHubOptions = {}): Promise<void> {
-    const shouldStopProgram = options.stopProgram ?? true
-    const wasRunning = this.store.getSnapshot().programRunning
+    const shouldStopProgram = options.stopProgram ?? true;
+    const wasRunning = this.store.getSnapshot().programRunning;
 
     // Stop heartbeat first so no PING races with STOP_USER_PROGRAM
-    this.scheduler.stopHeartbeat()
-    this.scheduler.failAllPending(new Error("Disconnected by host"))
+    this.scheduler.stopHeartbeat();
+    this.scheduler.failAllPending(new Error("Disconnected by host"));
 
     if (shouldStopProgram && wasRunning && this.transport.connected) {
       try {
-        await stopUserProgram(this.transport, 300)
+        await stopUserProgram(this.transport, 300);
       } catch {
         // Best-effort stop before tearing down BLE
       }
     }
 
-    this.unsubNotification()
-    this.unsubDisconnect()
-    this.scheduler.dispose(new Error("Disconnected by host"))
-    await this.transport.disconnect()
+    this.unsubNotification();
+    this.unsubDisconnect();
+    this.scheduler.dispose(new Error("Disconnected by host"));
+    await this.transport.disconnect();
     this.store.update((prev) => ({
       ...prev,
       connectionState: "disconnected",
       programRunning: false,
       watchdogTripped: false,
       lastUpdatedAt: Date.now(),
-    }))
+    }));
   }
 
   private handleTransportDisconnect(reason: string): void {
-    this.unsubNotification()
-    this.unsubDisconnect()
-    this.scheduler.dispose(new Error(reason))
+    this.unsubNotification();
+    this.unsubDisconnect();
+    this.scheduler.dispose(new Error(reason));
     this.store.update((prev) => {
       if (prev.connectionState === "disconnected") {
-        return prev
+        return prev;
       }
       return {
         ...prev,
@@ -502,29 +502,29 @@ export class Hub {
         programRunning: false,
         watchdogTripped: false,
         lastUpdatedAt: Date.now(),
-      }
-    })
+      };
+    });
   }
 
   private handleNotification(data: Uint8Array): void {
-    const event = parsePybricksEvent(data)
+    const event = parsePybricksEvent(data);
     if (!event) {
-      return
+      return;
     }
 
     if (event.type === "status_report") {
       if ((event.flags & PYBRICKS_STATUS_FLAG.SHUTDOWN) !== 0) {
-        this.handleTransportDisconnect("Hub is shutting down")
-        void this.transport.disconnect().catch(() => {})
-        return
+        this.handleTransportDisconnect("Hub is shutting down");
+        void this.transport.disconnect().catch(() => {});
+        return;
       }
 
-      const prevSnap = this.store.getSnapshot()
+      const prevSnap = this.store.getSnapshot();
       const programStopped =
-        prevSnap.programRunning && !event.isUserProgramRunning
+        prevSnap.programRunning && !event.isUserProgramRunning;
       if (programStopped) {
-        this.scheduler.stopHeartbeat()
-        this.scheduler.failAllPending(new Error("User program stopped on hub"))
+        this.scheduler.stopHeartbeat();
+        this.scheduler.failAllPending(new Error("User program stopped on hub"));
       }
 
       if (
@@ -542,114 +542,114 @@ export class Hub {
             ? clearMotorRuntimeTelemetry(prev.motors)
             : prev.motors,
           lastUpdatedAt: Date.now(),
-        }))
+        }));
       }
-      return
+      return;
     }
 
     if (event.type === "telemetry") {
-      this.handleNativeTelemetry(event.messages)
-      return
+      this.handleNativeTelemetry(event.messages);
+      return;
     }
 
     if (event.type === "stdout") {
-      const { packets, text } = this.stdoutDemuxer.push(event.bytes)
+      const { packets, text } = this.stdoutDemuxer.push(event.bytes);
       if (text.length > 0) {
-        this.appendStdout(text)
+        this.appendStdout(text);
       }
       for (const payload of packets) {
-        this.handleTelemetryPayload(payload)
+        this.handleTelemetryPayload(payload);
       }
-      return
+      return;
     }
 
     if (event.type === "app_data") {
-      this.handleTelemetryPayload(event.payload)
+      this.handleTelemetryPayload(event.payload);
     }
   }
 
   private handleNativeTelemetry(messages: NativeTelemetryMessage[]): void {
     if (messages.length === 0) {
-      return
+      return;
     }
 
     this.store.update((prev) => {
       let nextPorts: Partial<
         Record<PortName, (typeof prev.ports)[PortName]>
-      > | null = null
+      > | null = null;
       let nextNativePorts: Partial<
         Record<PortName, (typeof prev.nativePorts)[PortName]>
-      > | null = null
+      > | null = null;
       let nextMotors: Partial<
         Record<PortName, (typeof prev.motors)[PortName]>
-      > | null = null
+      > | null = null;
       let nextForceSensors: Partial<
         Record<PortName, (typeof prev.forceSensors)[PortName]>
-      > | null = null
+      > | null = null;
       let nextColorSensors: Partial<
         Record<PortName, (typeof prev.colorSensors)[PortName]>
-      > | null = null
+      > | null = null;
       let nextUltrasonicSensors: Partial<
         Record<PortName, (typeof prev.ultrasonicSensors)[PortName]>
-      > | null = null
+      > | null = null;
       let nextColorDistanceSensors: Partial<
         Record<PortName, (typeof prev.colorDistanceSensors)[PortName]>
-      > | null = null
-      let changed = !prev.nativeTelemetryActive
+      > | null = null;
+      let changed = !prev.nativeTelemetryActive;
 
       const clearOtherDevicesOnPort = (
         port: PortName,
         keep: DeviceTypeCode
       ) => {
         if (keep !== DEVICE_TYPE.MOTOR) {
-          this.motorMap.delete(port)
+          this.motorMap.delete(port);
           if ((nextMotors ?? prev.motors)[port]) {
-            nextMotors ??= { ...prev.motors }
-            delete nextMotors[port]
+            nextMotors ??= { ...prev.motors };
+            delete nextMotors[port];
           }
         }
         if (
           keep !== DEVICE_TYPE.FORCE_SENSOR &&
           (nextForceSensors ?? prev.forceSensors)[port]
         ) {
-          nextForceSensors ??= { ...prev.forceSensors }
-          delete nextForceSensors[port]
+          nextForceSensors ??= { ...prev.forceSensors };
+          delete nextForceSensors[port];
         }
         if (
           keep !== DEVICE_TYPE.COLOR_SENSOR &&
           (nextColorSensors ?? prev.colorSensors)[port]
         ) {
-          nextColorSensors ??= { ...prev.colorSensors }
-          delete nextColorSensors[port]
+          nextColorSensors ??= { ...prev.colorSensors };
+          delete nextColorSensors[port];
         }
         if (
           keep !== DEVICE_TYPE.ULTRASONIC_SENSOR &&
           (nextUltrasonicSensors ?? prev.ultrasonicSensors)[port]
         ) {
-          nextUltrasonicSensors ??= { ...prev.ultrasonicSensors }
-          delete nextUltrasonicSensors[port]
+          nextUltrasonicSensors ??= { ...prev.ultrasonicSensors };
+          delete nextUltrasonicSensors[port];
         }
         if (
           keep !== DEVICE_TYPE.COLOR_DISTANCE_SENSOR &&
           (nextColorDistanceSensors ?? prev.colorDistanceSensors)[port]
         ) {
-          nextColorDistanceSensors ??= { ...prev.colorDistanceSensors }
-          delete nextColorDistanceSensors[port]
+          nextColorDistanceSensors ??= { ...prev.colorDistanceSensors };
+          delete nextColorDistanceSensors[port];
         }
-      }
+      };
 
       for (const msg of messages) {
         if (
           msg.manufacturer !== PYBRICKS_TELEMETRY_MANUFACTURER.LEGO ||
           msg.location >= PORT_NAMES.length
         ) {
-          continue
+          continue;
         }
 
-        const port = PORT_NAMES[msg.location]!
-        const deviceName = getLegoDeviceName(msg.deviceId)
+        const port = PORT_NAMES[msg.location]!;
+        const deviceName = getLegoDeviceName(msg.deviceId);
 
-        nextNativePorts ??= { ...prev.nativePorts }
+        nextNativePorts ??= { ...prev.nativePorts };
         nextNativePorts[port] = {
           port,
           manufacturer: msg.manufacturer,
@@ -657,36 +657,36 @@ export class Hub {
           deviceName,
           mode: msg.mode,
           payload: msg.payload,
-        }
-        changed = true
+        };
+        changed = true;
 
         if (msg.deviceId === LEGO_DEVICE_TYPE_ID.NONE) {
           if (prev.ports[port] !== DEVICE_TYPE.NONE) {
-            nextPorts ??= { ...prev.ports }
-            nextPorts[port] = DEVICE_TYPE.NONE
+            nextPorts ??= { ...prev.ports };
+            nextPorts[port] = DEVICE_TYPE.NONE;
           }
-          clearOtherDevicesOnPort(port, DEVICE_TYPE.NONE)
-          continue
+          clearOtherDevicesOnPort(port, DEVICE_TYPE.NONE);
+          continue;
         }
 
         if (msg.deviceId === LEGO_DEVICE_TYPE_ID.SPIKE_FORCE_SENSOR) {
-          const decoded = decodeNativeForceSensorTelemetry(msg.payload)
+          const decoded = decodeNativeForceSensorTelemetry(msg.payload);
           if (!decoded) {
-            continue
+            continue;
           }
           if (prev.ports[port] !== DEVICE_TYPE.FORCE_SENSOR) {
-            nextPorts ??= { ...prev.ports }
-            nextPorts[port] = DEVICE_TYPE.FORCE_SENSOR
+            nextPorts ??= { ...prev.ports };
+            nextPorts[port] = DEVICE_TYPE.FORCE_SENSOR;
           }
-          clearOtherDevicesOnPort(port, DEVICE_TYPE.FORCE_SENSOR)
-          nextForceSensors ??= { ...prev.forceSensors }
-          const existing = nextForceSensors[port]
+          clearOtherDevicesOnPort(port, DEVICE_TYPE.FORCE_SENSOR);
+          nextForceSensors ??= { ...prev.forceSensors };
+          const existing = nextForceSensors[port];
           if (existing && prev.programRunning) {
             nextForceSensors[port] = {
               ...existing,
               deviceId: msg.deviceId,
               deviceName,
-            }
+            };
           } else {
             nextForceSensors[port] = {
               port,
@@ -697,35 +697,38 @@ export class Hub {
               peakForceN: Math.max(existing?.peakForceN ?? 0, decoded.forceN),
               deviceId: msg.deviceId,
               deviceName,
-            }
+            };
           }
-          continue
+          continue;
         }
 
         if (isMotorWithRotationSensorDeviceId(msg.deviceId) && msg.mode === 0) {
-          const decoded = decodeNativeMotorTelemetry(msg.payload)
+          const decoded = decodeNativeMotorTelemetry(msg.payload);
           if (!decoded) {
-            continue
+            continue;
           }
 
           if (!this.motorMap.has(port)) {
-            this.motorMap.set(port, new Motor(port, this.scheduler, this.store))
+            this.motorMap.set(
+              port,
+              new Motor(port, this.scheduler, this.store)
+            );
           }
 
           if (prev.ports[port] !== DEVICE_TYPE.MOTOR) {
-            nextPorts ??= { ...prev.ports }
-            nextPorts[port] = DEVICE_TYPE.MOTOR
+            nextPorts ??= { ...prev.ports };
+            nextPorts[port] = DEVICE_TYPE.MOTOR;
           }
-          clearOtherDevicesOnPort(port, DEVICE_TYPE.MOTOR)
+          clearOtherDevicesOnPort(port, DEVICE_TYPE.MOTOR);
 
-          nextMotors ??= { ...prev.motors }
-          const existing = nextMotors[port]
+          nextMotors ??= { ...prev.motors };
+          const existing = nextMotors[port];
           if (existing && prev.programRunning) {
             nextMotors[port] = {
               ...existing,
               deviceId: msg.deviceId,
               deviceName,
-            }
+            };
           } else {
             nextMotors[port] = {
               port,
@@ -742,13 +745,13 @@ export class Hub {
               rawOffset: existing?.rawOffset ?? 0,
               deviceId: msg.deviceId,
               deviceName,
-            }
+            };
           }
         }
       }
 
       if (!changed) {
-        return prev
+        return prev;
       }
 
       return {
@@ -763,20 +766,20 @@ export class Hub {
         colorDistanceSensors:
           nextColorDistanceSensors ?? prev.colorDistanceSensors,
         lastUpdatedAt: Date.now(),
-      }
-    })
+      };
+    });
   }
 
   private handleTelemetryPayload(payload: Uint8Array): void {
-    const packet = decodeTelemetryPacket(payload)
+    const packet = decodeTelemetryPacket(payload);
     if (!packet) {
-      return
+      return;
     }
 
     switch (packet.type) {
       case "ack": {
-        this.scheduler.handleAck(packet)
-        break
+        this.scheduler.handleAck(packet);
+        break;
       }
 
       case "watchdog_tripped": {
@@ -784,8 +787,8 @@ export class Hub {
           ...prev,
           watchdogTripped: true,
           lastUpdatedAt: Date.now(),
-        }))
-        break
+        }));
+        break;
       }
 
       case "hub_battery": {
@@ -796,8 +799,8 @@ export class Hub {
             percentage: packet.percentage,
           },
           lastUpdatedAt: Date.now(),
-        }))
-        break
+        }));
+        break;
       }
 
       case "hub_imu": {
@@ -810,23 +813,23 @@ export class Hub {
             heading: packet.heading,
           },
           lastUpdatedAt: Date.now(),
-        }))
-        break
+        }));
+        break;
       }
 
       case "port_state": {
-        const port = portIndexToName(packet.port)
-        this.applyPortDeviceType(port, packet.deviceType)
-        break
+        const port = portIndexToName(packet.port);
+        this.applyPortDeviceType(port, packet.deviceType);
+        break;
       }
 
       case "motor_limits": {
-        const port = portIndexToName(packet.port)
+        const port = portIndexToName(packet.port);
         if (!this.motorMap.has(port)) {
-          this.motorMap.set(port, new Motor(port, this.scheduler, this.store))
+          this.motorMap.set(port, new Motor(port, this.scheduler, this.store));
         }
         this.store.update((prev) => {
-          const nativeInfo = prev.nativePorts[port]
+          const nativeInfo = prev.nativePorts[port];
           const existing = prev.motors[port] ?? {
             port,
             angle: 0,
@@ -844,7 +847,7 @@ export class Hub {
                   deviceName: nativeInfo.deviceName,
                 }
               : {}),
-          }
+          };
           return {
             ...prev,
             ports:
@@ -863,18 +866,18 @@ export class Hub {
               },
             },
             lastUpdatedAt: Date.now(),
-          }
-        })
-        break
+          };
+        });
+        break;
       }
 
       case "motor_state": {
-        const port = portIndexToName(packet.port)
+        const port = portIndexToName(packet.port);
         if (!this.motorMap.has(port)) {
-          this.motorMap.set(port, new Motor(port, this.scheduler, this.store))
+          this.motorMap.set(port, new Motor(port, this.scheduler, this.store));
         }
         this.store.update((prev) => {
-          const nativeInfo = prev.nativePorts[port]
+          const nativeInfo = prev.nativePorts[port];
           const existing = prev.motors[port] ?? {
             port,
             angle: 0,
@@ -892,7 +895,7 @@ export class Hub {
                   deviceName: nativeInfo.deviceName,
                 }
               : {}),
-          }
+          };
           return {
             ...prev,
             ports:
@@ -913,15 +916,15 @@ export class Hub {
               },
             },
             lastUpdatedAt: Date.now(),
-          }
-        })
-        break
+          };
+        });
+        break;
       }
 
       case "force_sensor_state": {
-        const port = portIndexToName(packet.port)
+        const port = portIndexToName(packet.port);
         this.store.update((prev) => {
-          const existing = prev.forceSensors[port]
+          const existing = prev.forceSensors[port];
           return {
             ...prev,
             ports:
@@ -943,15 +946,15 @@ export class Hub {
               },
             },
             lastUpdatedAt: Date.now(),
-          }
-        })
-        break
+          };
+        });
+        break;
       }
 
       case "color_sensor_state": {
-        const port = portIndexToName(packet.port)
+        const port = portIndexToName(packet.port);
         this.store.update((prev) => {
-          const existing = prev.colorSensors[port]
+          const existing = prev.colorSensors[port];
           return {
             ...prev,
             ports:
@@ -974,16 +977,16 @@ export class Hub {
               },
             },
             lastUpdatedAt: Date.now(),
-          }
-        })
-        break
+          };
+        });
+        break;
       }
 
       case "ultrasonic_sensor_state": {
-        const port = portIndexToName(packet.port)
+        const port = portIndexToName(packet.port);
         this.store.update((prev) => {
-          const existing = prev.ultrasonicSensors[port]
-          const prevMin = existing?.minDistanceMm ?? 2000
+          const existing = prev.ultrasonicSensors[port];
+          const prevMin = existing?.minDistanceMm ?? 2000;
           return {
             ...prev,
             ports:
@@ -1005,15 +1008,15 @@ export class Hub {
               },
             },
             lastUpdatedAt: Date.now(),
-          }
-        })
-        break
+          };
+        });
+        break;
       }
 
       case "color_distance_sensor_state": {
-        const port = portIndexToName(packet.port)
+        const port = portIndexToName(packet.port);
         this.store.update((prev) => {
-          const existing = prev.colorDistanceSensors[port]
+          const existing = prev.colorDistanceSensors[port];
           return {
             ...prev,
             ports:
@@ -1037,13 +1040,13 @@ export class Hub {
               },
             },
             lastUpdatedAt: Date.now(),
-          }
-        })
-        break
+          };
+        });
+        break;
       }
 
       case "hello":
-        break
+        break;
     }
   }
 
@@ -1053,35 +1056,35 @@ export class Hub {
   ): void {
     if (deviceType === DEVICE_TYPE.MOTOR) {
       if (!this.motorMap.has(port)) {
-        this.motorMap.set(port, new Motor(port, this.scheduler, this.store))
+        this.motorMap.set(port, new Motor(port, this.scheduler, this.store));
       }
     } else {
-      this.motorMap.delete(port)
+      this.motorMap.delete(port);
     }
 
     this.store.update((prev) => {
-      const nextPorts = { ...prev.ports, [port]: deviceType }
-      const nextMotors = { ...prev.motors }
-      const nextForceSensors = { ...prev.forceSensors }
-      const nextColorSensors = { ...prev.colorSensors }
-      const nextUltrasonicSensors = { ...prev.ultrasonicSensors }
-      const nextColorDistanceSensors = { ...prev.colorDistanceSensors }
-      const nativeInfo = prev.nativePorts[port]
+      const nextPorts = { ...prev.ports, [port]: deviceType };
+      const nextMotors = { ...prev.motors };
+      const nextForceSensors = { ...prev.forceSensors };
+      const nextColorSensors = { ...prev.colorSensors };
+      const nextUltrasonicSensors = { ...prev.ultrasonicSensors };
+      const nextColorDistanceSensors = { ...prev.colorDistanceSensors };
+      const nativeInfo = prev.nativePorts[port];
 
       if (deviceType !== DEVICE_TYPE.MOTOR) {
-        delete nextMotors[port]
+        delete nextMotors[port];
       }
       if (deviceType !== DEVICE_TYPE.FORCE_SENSOR) {
-        delete nextForceSensors[port]
+        delete nextForceSensors[port];
       }
       if (deviceType !== DEVICE_TYPE.COLOR_SENSOR) {
-        delete nextColorSensors[port]
+        delete nextColorSensors[port];
       }
       if (deviceType !== DEVICE_TYPE.ULTRASONIC_SENSOR) {
-        delete nextUltrasonicSensors[port]
+        delete nextUltrasonicSensors[port];
       }
       if (deviceType !== DEVICE_TYPE.COLOR_DISTANCE_SENSOR) {
-        delete nextColorDistanceSensors[port]
+        delete nextColorDistanceSensors[port];
       }
 
       if (deviceType === DEVICE_TYPE.MOTOR && !nextMotors[port]) {
@@ -1102,7 +1105,7 @@ export class Hub {
                 deviceName: nativeInfo.deviceName,
               }
             : {}),
-        }
+        };
       } else if (
         deviceType === DEVICE_TYPE.FORCE_SENSOR &&
         !nextForceSensors[port]
@@ -1116,7 +1119,7 @@ export class Hub {
           peakForceN: 0,
           deviceId: LEGO_DEVICE_TYPE_ID.SPIKE_FORCE_SENSOR,
           deviceName: "Force Sensor",
-        }
+        };
       } else if (
         deviceType === DEVICE_TYPE.COLOR_SENSOR &&
         !nextColorSensors[port]
@@ -1131,7 +1134,7 @@ export class Hub {
           colorName: "None",
           deviceId: LEGO_DEVICE_TYPE_ID.SPIKE_COLOR_SENSOR,
           deviceName: "Color Sensor",
-        }
+        };
       } else if (
         deviceType === DEVICE_TYPE.ULTRASONIC_SENSOR &&
         !nextUltrasonicSensors[port]
@@ -1143,7 +1146,7 @@ export class Hub {
           presence: false,
           deviceId: LEGO_DEVICE_TYPE_ID.SPIKE_ULTRASONIC_SENSOR,
           deviceName: "Ultrasonic Sensor",
-        }
+        };
       } else if (
         deviceType === DEVICE_TYPE.COLOR_DISTANCE_SENSOR &&
         !nextColorDistanceSensors[port]
@@ -1159,7 +1162,7 @@ export class Hub {
           colorName: "None",
           deviceId: LEGO_DEVICE_TYPE_ID.COLOR_DIST_SENSOR,
           deviceName: "Color and Distance Sensor",
-        }
+        };
       }
 
       return {
@@ -1171,50 +1174,50 @@ export class Hub {
         ultrasonicSensors: nextUltrasonicSensors,
         colorDistanceSensors: nextColorDistanceSensors,
         lastUpdatedAt: Date.now(),
-      }
-    })
+      };
+    });
   }
 
   private appendStdout(chunk: string): void {
-    const combined = this.stdoutPartial + chunk
-    const parts = combined.split(/\r?\n/)
-    this.stdoutPartial = parts.pop() ?? ""
+    const combined = this.stdoutPartial + chunk;
+    const parts = combined.split(/\r?\n/);
+    this.stdoutPartial = parts.pop() ?? "";
     if (parts.length === 0) {
-      return
+      return;
     }
     this.store.update((prev) => {
-      const merged = [...prev.stdout, ...parts]
+      const merged = [...prev.stdout, ...parts];
       const trimmed =
         merged.length > MAX_STDOUT_LINES
           ? merged.slice(merged.length - MAX_STDOUT_LINES)
-          : merged
+          : merged;
       return {
         ...prev,
         stdout: trimmed,
         lastUpdatedAt: Date.now(),
-      }
-    })
+      };
+    });
   }
 }
 
 export async function connectHub(options: ConnectHubOptions): Promise<Hub> {
-  const { transport } = options
-  const watchdogTimeoutMs = options.watchdogTimeoutMs ?? 500
+  const { transport } = options;
+  const watchdogTimeoutMs = options.watchdogTimeoutMs ?? 500;
 
   if (!transport.connected) {
-    await transport.connect()
+    await transport.connect();
   }
 
-  let pnpBytes: Uint8Array | null = null
+  let pnpBytes: Uint8Array | null = null;
   try {
-    pnpBytes = await transport.readPnpId()
+    pnpBytes = await transport.readPnpId();
   } catch {
-    pnpBytes = null
+    pnpBytes = null;
   }
-  const capBytes = await transport.readCapabilities()
+  const capBytes = await transport.readCapabilities();
 
-  const pnpId = parsePnpId(pnpBytes)
-  const capabilities = parseCapabilities(capBytes)
+  const pnpId = parsePnpId(pnpBytes);
+  const capabilities = parseCapabilities(capBytes);
 
   const { helloPayload, flashed } = await ensureRuntimeRunning(
     transport,
@@ -1225,11 +1228,11 @@ export async function connectHub(options: ConnectHubOptions): Promise<Hub> {
       postFlashHelloTimeoutMs: options.postFlashHelloTimeoutMs,
       onFlashProgress: options.onFlashProgress,
     }
-  )
+  );
 
-  const decoded = decodeTelemetryPacket(helloPayload)
+  const decoded = decodeTelemetryPacket(helloPayload);
   if (!decoded || decoded.type !== "hello") {
-    throw new Error("Failed to decode HELLO packet from hub.")
+    throw new Error("Failed to decode HELLO packet from hub.");
   }
 
   const hub = new Hub(
@@ -1239,12 +1242,12 @@ export async function connectHub(options: ConnectHubOptions): Promise<Hub> {
     decoded,
     flashed,
     watchdogTimeoutMs
-  )
+  );
 
   // Opt in to Pybricks v4.1+ native firmware telemetry (best-effort; older firmware rejects 0x08).
   await hub
     .setNativeTelemetryLevel(PYBRICKS_TELEMETRY_LEVEL.MINIMAL)
-    .catch(() => {})
+    .catch(() => {});
 
-  return hub
+  return hub;
 }
