@@ -29,20 +29,6 @@ Pull newer commits with:
 bun update pybricks-direct
 ```
 
-### Local development with `bun link`
-
-When actively editing `pybricks-direct` alongside a consuming app, you can temporarily link your local checkout instead:
-
-1. In this repository, register the global link:
-   ```bash
-   bun install
-   bun link
-   ```
-2. In your consuming project, link the local package:
-   ```bash
-   bun link pybricks-direct
-   ```
-
 ## Usage
 
 ### Connect over Web Bluetooth
@@ -220,3 +206,17 @@ bun run format          # Format TypeScript files with Prettier
 bun run format:check    # Check Prettier formatting
 bun run ci              # Run all checks
 ```
+
+### Local development with `bun link`
+
+When actively editing `pybricks-direct` alongside a consuming app, you can temporarily link your local checkout instead:
+
+1. In this repository, register the global link:
+   ```bash
+   bun install
+   bun link
+   ```
+2. In your consuming project, link the local package:
+   ```bash
+   bun link pybricks-direct
+   ```
