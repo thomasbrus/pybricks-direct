@@ -2,7 +2,7 @@
 
 Direct-mode control and live telemetry for LEGO Pybricks hubs in TypeScript.
 
-This library pairs an on-hub MicroPython runtime ([`runtime/runtime.py`](runtime/runtime.py)) with a TypeScript Web Bluetooth host SDK (`src/`) so you can connect to LEGO hubs running [Pybricks](https://pybricks.com/) firmware, control motors, and stream live sensor telemetry directly from TypeScript/JavaScript without writing Python.
+This library pairs an on-hub MicroPython runtime ([`runtime/program.py`](runtime/program.py)) with a TypeScript Web Bluetooth host SDK (`src/`) so you can connect to LEGO hubs running [Pybricks](https://pybricks.com/) firmware, control motors, and stream live sensor telemetry directly from TypeScript/JavaScript without writing Python.
 
 ## Installation
 
@@ -188,11 +188,11 @@ persistence.dispose();
 
 ### Project Structure
 
-- [`runtime/runtime.py`](runtime/runtime.py) — On-hub MicroPython control runtime uploaded to Pybricks hubs
-- [`runtime/build.ts`](runtime/build.ts) — Cross-compiles `runtime.py` via `@pybricks/mpy-cross-v6` into [`src/generated/runtime.ts`](src/generated/runtime.ts)
+- [`runtime/program.py`](runtime/program.py) — On-hub MicroPython control runtime uploaded to Pybricks hubs
+- [`runtime/build.ts`](runtime/build.ts) — Cross-compiles `program.py` via `@pybricks/mpy-cross-v6` into [`src/generated/runtime.ts`](src/generated/runtime.ts)
 - [`src/transport`](src/transport) — Low-level transport abstractions
 - [`src/ble`](src/ble) — Web Bluetooth connection and runtime flashing
-- [`src/protocol`](src/protocol) — Binary command and telemetry codec shared with `runtime.py`
+- [`src/protocol`](src/protocol) — Binary command and telemetry codec shared with `program.py`
 - [`src/devices`](src/devices) — High-level `Hub`, motor, sensor, and simulated hub APIs
 - [`src/persistence`](src/persistence) — Hub persistence helpers
 
@@ -200,7 +200,7 @@ persistence.dispose();
 
 ```bash
 bun install
-bun run runtime:build   # Recompile runtime/runtime.py -> src/generated/runtime.ts
+bun run runtime:build   # Recompile runtime/program.py -> src/generated/runtime.ts
 bun run typecheck       # Type-check with tsc
 bun run test            # Run unit tests with Vitest
 bun run format          # Format TypeScript files with Prettier

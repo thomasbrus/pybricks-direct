@@ -7,7 +7,7 @@ import { compile } from "@pybricks/mpy-cross-v6";
 const PROTOCOL_VERSION = 1;
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const runtimePyPath = resolve(__dirname, "runtime.py");
+const programPyPath = resolve(__dirname, "program.py");
 const outputTsPath = resolve(__dirname, "../src/generated/runtime.ts");
 
 /** 30-bit unsigned FNV-1a hash (fits in MicroPython 31-bit signed small int) */
@@ -36,7 +36,7 @@ function packageMultiMpy6(mpyBytes: Uint8Array): Uint8Array {
 }
 
 async function main(): Promise<void> {
-  const rawSource = readFileSync(runtimePyPath, "utf8");
+  const rawSource = readFileSync(programPyPath, "utf8");
   const sourceHash = fnv1a30(new TextEncoder().encode(rawSource));
   const hexHash = `0x${sourceHash.toString(16).padStart(8, "0")}`;
 
@@ -69,7 +69,7 @@ export const RUNTIME_MPY = new Uint8Array([${byteList}])
   mkdirSync(dirname(outputTsPath), { recursive: true });
   writeFileSync(outputTsPath, generated, "utf8");
   console.log(
-    `Built runtime.py -> ${multiMpy.length} bytes (multi-mpy6), hash=${hexHash}`
+    `Built program.py -> ${multiMpy.length} bytes (multi-mpy6), hash=${hexHash}`
   );
 }
 
