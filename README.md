@@ -4,9 +4,20 @@ Direct-mode control and live telemetry for LEGO Pybricks hubs in TypeScript.
 
 This library pairs an on-hub MicroPython runtime ([`runtime/program.py`](runtime/program.py)) with a TypeScript Web Bluetooth host SDK (`src/`) so you can connect to LEGO hubs running [Pybricks](https://pybricks.com/) firmware, control motors, and stream live sensor telemetry directly from TypeScript/JavaScript without writing Python.
 
+## Motivation
+
+[Pybricks](https://pybricks.com/) is built for running Python scripts on the hub. Libraries like [`node-poweredup`](https://nathankellenicki.github.io/node-poweredup/) let you control hubs live on the default LEGO firmware without flashing, but you're limited to what LEGO's firmware supports.
+
+With `pybricks-direct` you can control your hubs live from TypeScript over Web Bluetooth:
+
+- **Works with SPIKE Prime & Robot Inventor hubs:** One API across City, Technic, Move, SPIKE Prime, Robot Inventor, and Essential hubs (`node-poweredup` can't connect to SPIKE Prime or Robot Inventor!).
+- **Better motor control:** Smooth target tracking (`trackTarget`), stall detection (`runUntilStalled`), and consistent positioning (`runTarget`, `runAngle`) powered by Pybricks.
+- **Single-snapshot telemetry:** Subscribe to a single hub snapshot with all motors, sensors, battery, and ready-to-use pitch, roll, and heading (works great with React's `useSyncExternalStore`).
+- **Built for web apps:** TypeScript-first Web Bluetooth library with a built-in simulated hub for developing and testing without hardware.
+
 ## Installation
 
-This library is not published to npm and exports TypeScript source directly (`./src/index.ts`). Install it directly from GitHub in any Bun project:
+Install directly from GitHub in any Bun project (exports TypeScript source from `./src/index.ts`):
 
 ```bash
 bun add github:thomasbrus/pybricks-direct
@@ -51,8 +62,12 @@ const hub = await connectHub({
 });
 
 console.log(`Connected to ${hub.snapshot.name}`);
-console.log(`Battery: ${hub.battery.percentage}% (${hub.battery.voltageMv} mV)`);
-console.log(`IMU: pitch=${hub.imu.pitch}° roll=${hub.imu.roll}° heading=${hub.imu.heading}°`);
+console.log(
+  `Battery: ${hub.battery.percentage}% (${hub.battery.voltageMv} mV)`
+);
+console.log(
+  `IMU: pitch=${hub.imu.pitch}° roll=${hub.imu.roll}° heading=${hub.imu.heading}°`
+);
 ```
 
 ### Control motors and status light
@@ -95,7 +110,9 @@ const unsubscribe = hub.subscribe((snapshot) => {
 
   const motorA = snapshot.motors.A;
   if (motorA) {
-    console.log(`Port A: ${motorA.angle}° @ ${motorA.speed} deg/s (load ${motorA.load})`);
+    console.log(
+      `Port A: ${motorA.angle}° @ ${motorA.speed} deg/s (load ${motorA.load})`
+    );
   }
 
   const force = snapshot.forceSensors.F;
