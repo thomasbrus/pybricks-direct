@@ -1,0 +1,28 @@
+{
+  "name": "pybricks-direct",
+  "version": "0.1.0",
+  "description": "Direct-mode control and live telemetry for LEGO Pybricks hubs in TypeScript.",
+  "type": "module",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "runtime:build": "bun runtime/build.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "format": "prettier --write \"**/*.ts\"",
+    "format:check": "prettier --check \"**/*.ts\"",
+    "ci": "bun run runtime:build && bun run typecheck && bun run format:check && bun run test"
+  },
+  "devDependencies": {
+    "@pybricks/mpy-cross-v6": "latest",
+    "@types/node": "^22",
+    "@types/web-bluetooth": "^0.0.21",
+    "prettier": "^3.10.3",
+    "typescript": "^6.0.2",
+    "vitest": "^5.1.0"
+  },
+  "packageManager": "bun@1.3.14"
+}
