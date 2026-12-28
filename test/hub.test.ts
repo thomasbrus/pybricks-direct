@@ -404,6 +404,51 @@ describe("connectHub end-to-end", () => {
 
     await hub.disconnect();
   });
+
+  it("stalls runUntilStalled at configured per-port motorMechanicalLimits using physical rotor angle", async () => {
+    const transport = createSimulatedTransport({
+      requireFlash: false,
+      writeLatencyMs: 0,
+      devices: [DEVICE_TYPE.MOTOR, DEVICE_TYPE.MOTOR],
+      initialMotorAngles: [-270, 500],
+      motorMechanicalLimits: [
+        { minAngle: -540, maxAngle: -90 },
+        { minAngle: 100, maxAngle: 450 },
+      ],
+    });
+
+    const hub = await connectHub({ transport, fastStart: true });
+    const motorA = hub.motor("A");
+    const motorB = hub.motor("B");
+
+    // -270° physical boots wrapped to +90°; homing negative travels -270° to -540° physical (-180° software)
+    await new Promise((r) => setTimeout(r, 80));
+    expect(motorA.angle).toBe(90);
+
+    const ackA = await motorA.runUntilStalled(-900, "coast", 40);
+    expect(ackA.status).toBe(ACK_STATUS.DONE);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(hub.snapshot.motors.A?.stalled).toBe(true);
+    expect(motorA.angle).toBe(-180);
+
+    // After resetting to the physical stop, driving positive spans 450° to maxAngle (-90°)
+    await motorA.resetAngle(-540);
+    const ackA2 = await motorA.runUntilStalled(1000, "coast", 40);
+    expect(ackA2.status).toBe(ACK_STATUS.DONE);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(hub.snapshot.motors.A?.stalled).toBe(true);
+    expect(motorA.angle).toBe(-90);
+
+    // Motor B starts beyond maxAngle (500° > 450°), so driving positive stalls immediately
+    const startAngleB = motorB.angle;
+    const ackB = await motorB.runUntilStalled(600, "coast", 40);
+    expect(ackB.status).toBe(ACK_STATUS.DONE);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(hub.snapshot.motors.B?.stalled).toBe(true);
+    expect(motorB.angle).toBe(startAngleB);
+
+    await hub.disconnect();
+  });
 });
 
 describe("pybricks-direct architecture boundaries", () => {

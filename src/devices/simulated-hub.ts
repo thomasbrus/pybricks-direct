@@ -38,6 +38,11 @@ export interface SimulatedLifecycleTiming {
   startMs?: number;
 }
 
+export interface SimulatedMotorMechanicalLimits {
+  minAngle?: number;
+  maxAngle?: number;
+}
+
 export interface SimulatedHubOptions {
   deviceId?: string;
   name?: string;
@@ -51,6 +56,10 @@ export interface SimulatedHubOptions {
   devices?: DeviceTypeCode[];
   /** Optional initial physical rotor angles (in degrees) per port index. */
   initialMotorAngles?: readonly number[];
+  /** Optional physical rotor end-stops (in degrees) per port index for `runUntilStalled` (falls back to ±90°). */
+  motorMechanicalLimits?: readonly (
+    SimulatedMotorMechanicalLimits | null | undefined
+  )[];
   /** Optional native LEGO device IDs per port index for motors (defaults to Technic Large / SPIKE Medium). */
   motorDeviceIds?: readonly number[];
   /** Optional simulated Force Sensor input (0..10 N, or null for idle). */
@@ -760,9 +769,15 @@ export function createSimulatedTransport(
                 m.stallDutyLimit =
                   dutyLimit > 0 && dutyLimit < 100 ? dutyLimit : null;
                 m.targetSpeed = Math.max(100, Math.abs(speed));
-                // Simulate a physical end-stop at +/-90 degrees from zero
-                const virtualStop = speed >= 0 ? 90 : -90;
-                m.remainingAngle = virtualStop - m.angle;
+                const limits = options.motorMechanicalLimits?.[portIdx];
+                const physicalLimit =
+                  speed >= 0 ? limits?.maxAngle : limits?.minAngle;
+                const delta =
+                  physicalLimit !== undefined
+                    ? physicalLimit - m.physicalAngle
+                    : (speed >= 0 ? 90 : -90) - m.angle;
+                m.remainingAngle =
+                  speed >= 0 ? Math.max(0, delta) : Math.min(0, delta);
                 emitAck(t, frame.seq, ACK_STATUS.ACK);
                 break;
               }
