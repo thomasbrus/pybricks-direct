@@ -205,6 +205,7 @@ bun run test            # Run unit tests with Vitest
 bun run format          # Format TypeScript files with Prettier
 bun run format:check    # Check Prettier formatting
 bun run ci              # Run all checks
+bun run ship            # Run all checks and push
 ```
 
 ### Local development with `bun link`

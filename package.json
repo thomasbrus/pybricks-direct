@@ -14,7 +14,8 @@
     "test:watch": "vitest",
     "format": "prettier --write \"**/*.ts\"",
     "format:check": "prettier --check \"**/*.ts\"",
-    "ci": "bun run runtime:build && bun run typecheck && bun run format:check && bun run test"
+    "ci": "bun run runtime:build && bun run typecheck && bun run format:check && bun run test",
+    "ship": "bun run ci && git push"
   },
   "devDependencies": {
     "@pybricks/mpy-cross-v6": "latest",
