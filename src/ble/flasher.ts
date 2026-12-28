@@ -1,18 +1,9 @@
-import {
-  PROTOCOL_VERSION,
-  RUNTIME_HASH,
-  RUNTIME_MPY,
-} from "../generated/runtime";
+import { PROTOCOL_VERSION, RUNTIME_HASH, RUNTIME_MPY } from "../generated/runtime";
 import type { BleTransport } from "../transport/types";
 import { PYBRICKS_COMMAND } from "./constants";
-import {
-  StdoutTelemetryDemuxer,
-  parsePybricksEvent,
-  type HubCapabilities,
-} from "./notifications";
+import { StdoutTelemetryDemuxer, parsePybricksEvent, type HubCapabilities } from "./notifications";
 
-export type FlashPhase =
-  "checking" | "stopping" | "uploading" | "starting" | "ready";
+export type FlashPhase = "checking" | "stopping" | "uploading" | "starting" | "ready";
 
 export interface FlashProgress {
   phase: FlashPhase;
@@ -48,11 +39,7 @@ function parseHelloHeader(payload: Uint8Array): HelloHeader | null {
   if (payload.length < 8 || payload[0] !== HELLO_PACKET_ID) {
     return null;
   }
-  const view = new DataView(
-    payload.buffer,
-    payload.byteOffset,
-    payload.byteLength
-  );
+  const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
   return {
     protocolVersion: view.getUint8(1),
     runtimeHash: view.getUint32(2, true),
@@ -94,10 +81,7 @@ interface WaitForHelloHandle {
   cancel: () => void;
 }
 
-function waitForHello(
-  transport: BleTransport,
-  timeoutMs: number
-): WaitForHelloHandle {
+function waitForHello(transport: BleTransport, timeoutMs: number): WaitForHelloHandle {
   let cancel!: () => void;
   const promise = new Promise<WaitForHelloResult>((resolve) => {
     let settled = false;
@@ -147,10 +131,7 @@ function waitForHello(
   return { promise, cancel };
 }
 
-function waitForProgramStopped(
-  transport: BleTransport,
-  timeoutMs = 300
-): Promise<void> {
+function waitForProgramStopped(transport: BleTransport, timeoutMs = 300): Promise<void> {
   return new Promise((resolve) => {
     let settled = false;
     const done = () => {
@@ -179,10 +160,7 @@ function waitForProgramStopped(
  * Sends `STOP_USER_PROGRAM` and waits briefly for the hub to report that the
  * user program has stopped (so it returns to idle and can resume BLE advertising).
  */
-export async function stopUserProgram(
-  transport: BleTransport,
-  timeoutMs = 300
-): Promise<void> {
+export async function stopUserProgram(transport: BleTransport, timeoutMs = 300): Promise<void> {
   if (!transport.connected) {
     return;
   }
@@ -201,8 +179,7 @@ export async function ensureRuntimeRunning(
   const postFlashHelloTimeoutMs = options.postFlashHelloTimeoutMs ?? 4000;
   const runtimeMpy = options.runtimeMpy ?? RUNTIME_MPY;
   const expectedHash = options.expectedHash ?? RUNTIME_HASH;
-  const expectedProtocolVersion =
-    options.expectedProtocolVersion ?? PROTOCOL_VERSION;
+  const expectedProtocolVersion = options.expectedProtocolVersion ?? PROTOCOL_VERSION;
   const totalBytes = runtimeMpy.length;
 
   const emitProgress = (phase: FlashPhase, bytesSent: number) => {
@@ -210,10 +187,7 @@ export async function ensureRuntimeRunning(
       phase,
       bytesSent,
       totalBytes,
-      percent:
-        totalBytes === 0
-          ? 100
-          : Math.min(100, Math.round((bytesSent / totalBytes) * 100)),
+      percent: totalBytes === 0 ? 100 : Math.min(100, Math.round((bytesSent / totalBytes) * 100)),
     });
   };
 
@@ -292,28 +266,19 @@ export async function ensureRuntimeRunning(
   await writeStep("stopping", encodeStopUserProgram());
   await stopPromise;
   // Invalidate metadata before writing RAM chunks
-  await writeStep(
-    "invalidating program metadata",
-    encodeWriteUserProgramMeta(0)
-  );
+  await writeStep("invalidating program metadata", encodeWriteUserProgramMeta(0));
 
   const chunkSize = Math.max(1, capabilities.maxWriteSize - 5);
   let offset = 0;
   while (offset < totalBytes) {
     const end = Math.min(offset + chunkSize, totalBytes);
     const chunk = runtimeMpy.subarray(offset, end);
-    await writeStep(
-      `uploading (${offset}/${totalBytes} bytes)`,
-      encodeWriteUserRam(offset, chunk)
-    );
+    await writeStep(`uploading (${offset}/${totalBytes} bytes)`, encodeWriteUserRam(offset, chunk));
     offset = end;
     emitProgress("uploading", offset);
   }
 
-  await writeStep(
-    "writing program metadata",
-    encodeWriteUserProgramMeta(totalBytes)
-  );
+  await writeStep("writing program metadata", encodeWriteUserProgramMeta(totalBytes));
 
   emitProgress("starting", totalBytes);
   const postHelloWait = waitForHello(transport, postFlashHelloTimeoutMs);
@@ -323,8 +288,7 @@ export async function ensureRuntimeRunning(
     postHelloWait.cancel();
     throw err;
   }
-  const { payload: postHello, stdout: postStdout } =
-    await postHelloWait.promise;
+  const { payload: postHello, stdout: postStdout } = await postHelloWait.promise;
 
   if (!postHello) {
     const detail = postStdout ? ` Hub stdout:\n${postStdout}` : "";

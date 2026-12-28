@@ -80,8 +80,7 @@ export function createMemoryAngleStore(
   };
 }
 
-function resolveDefaultStorage():
-  Pick<Storage, "getItem" | "setItem" | "removeItem"> | undefined {
+function resolveDefaultStorage(): Pick<Storage, "getItem" | "setItem" | "removeItem"> | undefined {
   try {
     if (typeof globalThis !== "undefined" && "localStorage" in globalThis) {
       return globalThis.localStorage;

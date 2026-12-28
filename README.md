@@ -48,12 +48,8 @@ const hub = await connectHub({
 });
 
 console.log(`Connected to ${hub.snapshot.name}`);
-console.log(
-  `Battery: ${hub.battery.percentage}% (${hub.battery.voltageMv} mV)`
-);
-console.log(
-  `IMU: pitch=${hub.imu.pitch}° roll=${hub.imu.roll}° heading=${hub.imu.heading}°`
-);
+console.log(`Battery: ${hub.battery.percentage}% (${hub.battery.voltageMv} mV)`);
+console.log(`IMU: pitch=${hub.imu.pitch}° roll=${hub.imu.roll}° heading=${hub.imu.heading}°`);
 ```
 
 ### Control motors and status light
@@ -96,9 +92,7 @@ const unsubscribe = hub.subscribe((snapshot) => {
 
   const motorA = snapshot.motors.A;
   if (motorA) {
-    console.log(
-      `Port A: ${motorA.angle}° @ ${motorA.speed} deg/s (load ${motorA.load})`
-    );
+    console.log(`Port A: ${motorA.angle}° @ ${motorA.speed} deg/s (load ${motorA.load})`);
   }
 
   const force = snapshot.forceSensors.F;
@@ -135,11 +129,7 @@ await hub.disconnect();
 Use `createSimulatedTransport` to run the same `Hub` API against an in-memory hub for demos, UI work, and tests:
 
 ```ts
-import {
-  DEVICE_TYPE,
-  connectHub,
-  createSimulatedTransport,
-} from "pybricks-direct";
+import { DEVICE_TYPE, connectHub, createSimulatedTransport } from "pybricks-direct";
 
 const transport = createSimulatedTransport({
   name: "Demo Technic Hub",
@@ -163,10 +153,7 @@ await hub.disconnect();
 Pybricks resets motor angles to `[-180°, 179°]` on reboot. If you need multi-turn positions to survive a reboot, `attachAnglePersistence` saves angles and restores them on reconnect as long as the motor hasn't moved beyond `toleranceDeg`:
 
 ```ts
-import {
-  attachAnglePersistence,
-  createLocalStorageAngleStore,
-} from "pybricks-direct";
+import { attachAnglePersistence, createLocalStorageAngleStore } from "pybricks-direct";
 
 const persistence = attachAnglePersistence(hub, {
   store: createLocalStorageAngleStore(),

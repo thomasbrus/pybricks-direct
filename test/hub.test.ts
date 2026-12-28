@@ -34,8 +34,7 @@ describe("connectHub end-to-end", () => {
     expect(progressEvents.map((p) => p.phase)).toEqual(["checking", "ready"]);
     expect(
       transport.writes.some(
-        (w) =>
-          w[0] === PYBRICKS_COMMAND.WRITE_TELEMETRY && w[1] === 0 && w[2] === 1
+        (w) => w[0] === PYBRICKS_COMMAND.WRITE_TELEMETRY && w[1] === 0 && w[2] === 1
       )
     ).toBe(true);
 
@@ -159,12 +158,7 @@ describe("connectHub end-to-end", () => {
     const transport = createSimulatedTransport({
       requireFlash: false,
       writeLatencyMs: 0,
-      devices: [
-        DEVICE_TYPE.NONE,
-        DEVICE_TYPE.NONE,
-        DEVICE_TYPE.NONE,
-        DEVICE_TYPE.NONE,
-      ],
+      devices: [DEVICE_TYPE.NONE, DEVICE_TYPE.NONE, DEVICE_TYPE.NONE, DEVICE_TYPE.NONE],
     });
     const hub = await connectHub({ transport });
 
@@ -269,9 +263,7 @@ describe("connectHub end-to-end", () => {
     await hub.disconnect();
     expect(hub.snapshot.connectionState).toBe("disconnected");
     expect(hub.snapshot.programRunning).toBe(false);
-    expect(
-      transport.writes.some((w) => w[0] === PYBRICKS_COMMAND.STOP_USER_PROGRAM)
-    ).toBe(true);
+    expect(transport.writes.some((w) => w[0] === PYBRICKS_COMMAND.STOP_USER_PROGRAM)).toBe(true);
 
     // Reconnecting on the same hub works cleanly without needing to re-flash when fastStart is enabled
     const hub2 = await connectHub({ transport, fastStart: true });
@@ -364,9 +356,9 @@ describe("connectHub end-to-end", () => {
       "ready",
     ]);
     expect(phaseTimestamps.get("checking")!).toBeGreaterThanOrEqual(30);
-    expect(
-      phaseTimestamps.get("ready")! - phaseTimestamps.get("starting")!
-    ).toBeGreaterThanOrEqual(40);
+    expect(phaseTimestamps.get("ready")! - phaseTimestamps.get("starting")!).toBeGreaterThanOrEqual(
+      40
+    );
 
     // Subsequent stop + start should use the fast path without re-flashing
     await hub.stopProgram();
@@ -463,15 +455,11 @@ describe("pybricks-direct architecture boundaries", () => {
 
   it("enforces one-way layer imports: transport -> ble -> protocol -> devices -> persistence", () => {
     for (const content of readLayerFiles("transport")) {
-      expect(content).not.toMatch(
-        /from\s+["']\.\.\/(ble|protocol|devices|persistence)/
-      );
+      expect(content).not.toMatch(/from\s+["']\.\.\/(ble|protocol|devices|persistence)/);
       expect(content).not.toMatch(/from\s+["']react/);
     }
     for (const content of readLayerFiles("ble")) {
-      expect(content).not.toMatch(
-        /from\s+["']\.\.\/(protocol|devices|persistence)/
-      );
+      expect(content).not.toMatch(/from\s+["']\.\.\/(protocol|devices|persistence)/);
       expect(content).not.toMatch(/from\s+["']react/);
     }
     for (const content of readLayerFiles("protocol")) {
@@ -513,9 +501,7 @@ describe("pybricks-direct architecture boundaries", () => {
     expect(afterRelease?.peakForceN).toBeGreaterThan(3);
 
     hub.resetForcePeak("F");
-    expect(hub.snapshot.forceSensors.F?.peakForceN).toBe(
-      hub.snapshot.forceSensors.F?.forceN
-    );
+    expect(hub.snapshot.forceSensors.F?.peakForceN).toBe(hub.snapshot.forceSensors.F?.forceN);
 
     await hub.disconnect();
   });
@@ -534,18 +520,12 @@ describe("pybricks-direct architecture boundaries", () => {
     expect(hub.snapshot.colorSensors.D?.deviceName).toBe("Color Sensor");
     expect(hub.snapshot.colorSensors.D?.colorName).not.toBe("None");
 
-    expect(hub.snapshot.ultrasonicSensors.E?.deviceName).toBe(
-      "Ultrasonic Sensor"
-    );
+    expect(hub.snapshot.ultrasonicSensors.E?.deviceName).toBe("Ultrasonic Sensor");
     expect(hub.snapshot.ultrasonicSensors.E?.distanceMm).toBe(285);
     expect(hub.snapshot.ultrasonicSensors.E?.minDistanceMm).toBe(285);
 
-    expect(hub.snapshot.colorDistanceSensors.B?.deviceName).toBe(
-      "Color and Distance Sensor"
-    );
-    expect(
-      hub.snapshot.colorDistanceSensors.B?.distancePct
-    ).toBeGreaterThanOrEqual(0);
+    expect(hub.snapshot.colorDistanceSensors.B?.deviceName).toBe("Color and Distance Sensor");
+    expect(hub.snapshot.colorDistanceSensors.B?.distancePct).toBeGreaterThanOrEqual(0);
 
     await hub.disconnect();
   });

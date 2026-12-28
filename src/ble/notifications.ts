@@ -57,8 +57,7 @@ export interface TelemetryEvent {
   messages: NativeTelemetryMessage[];
 }
 
-export type PybricksEvent =
-  StatusReportEvent | StdoutEvent | AppDataEvent | TelemetryEvent;
+export type PybricksEvent = StatusReportEvent | StdoutEvent | AppDataEvent | TelemetryEvent;
 
 export interface DecodedNativeMotorTelemetry {
   angle: number;
@@ -78,9 +77,7 @@ export interface DecodedNativeForceSensorTelemetry {
  * Encodes `PBIO_PYBRICKS_COMMAND_WRITE_TELEMETRY` (`0x08`) with
  * `PBSYS_TELEMETRY_COMMAND_SET_LEVEL` (`0x00`).
  */
-export function encodeSetTelemetryLevel(
-  level: PybricksTelemetryLevel
-): Uint8Array {
+export function encodeSetTelemetryLevel(level: PybricksTelemetryLevel): Uint8Array {
   return new Uint8Array([
     PYBRICKS_COMMAND.WRITE_TELEMETRY,
     PYBRICKS_TELEMETRY_COMMAND.SET_LEVEL,
@@ -92,9 +89,7 @@ export function encodeSetTelemetryLevel(
  * Parses one or more size-prefixed telemetry messages from the payload of
  * `PBIO_PYBRICKS_EVENT_WRITE_TELEMETRY` (`0x03`).
  */
-export function parseNativeTelemetryMessages(
-  data: Uint8Array
-): NativeTelemetryMessage[] {
+export function parseNativeTelemetryMessages(data: Uint8Array): NativeTelemetryMessage[] {
   const messages: NativeTelemetryMessage[] = [];
   const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
   let offset = 0;
@@ -130,11 +125,7 @@ export function decodeNativeMotorTelemetry(
   if (payload.length < 4) {
     return null;
   }
-  const view = new DataView(
-    payload.buffer,
-    payload.byteOffset,
-    payload.byteLength
-  );
+  const view = new DataView(payload.buffer, payload.byteOffset, payload.byteLength);
   const angle = view.getInt32(0, true);
   if (payload.length >= 7) {
     const speed = view.getInt16(4, true);
@@ -166,10 +157,8 @@ export function decodeNativeForceSensorTelemetry(
     payload.length >= 2
       ? Math.min(8, Math.max(0, payload[1]! / 10))
       : Number((forceN * 0.8).toFixed(2));
-  const touched =
-    payload.length >= 3 ? (payload[2]! & 0x01) !== 0 : forceN >= 0.1;
-  const pressed =
-    payload.length >= 3 ? (payload[2]! & 0x02) !== 0 : forceN >= 0.5;
+  const touched = payload.length >= 3 ? (payload[2]! & 0x01) !== 0 : forceN >= 0.1;
+  const pressed = payload.length >= 3 ? (payload[2]! & 0x02) !== 0 : forceN >= 0.5;
   return {
     forceN: Number(forceN.toFixed(1)),
     distanceMm: Number(distanceMm.toFixed(1)),
@@ -229,10 +218,8 @@ export function parsePybricksEvent(data: Uint8Array): PybricksEvent | null {
         flags,
         runningProgId: data.length >= 6 ? view.getUint8(5) : null,
         selectedSlot: data.length >= 7 ? view.getUint8(6) : null,
-        isUserProgramRunning:
-          (flags & PYBRICKS_STATUS_FLAG.USER_PROGRAM_RUNNING) !== 0,
-        isTelemetryActive:
-          (flags & PYBRICKS_STATUS_FLAG.TELEMETRY_ACTIVE) !== 0,
+        isUserProgramRunning: (flags & PYBRICKS_STATUS_FLAG.USER_PROGRAM_RUNNING) !== 0,
+        isTelemetryActive: (flags & PYBRICKS_STATUS_FLAG.TELEMETRY_ACTIVE) !== 0,
       };
     }
 

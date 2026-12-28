@@ -10,8 +10,7 @@ import {
   type SensorColorCode,
 } from "../protocol/constants";
 
-export type HubConnectionState =
-  "connecting" | "flashing" | "connected" | "disconnected";
+export type HubConnectionState = "connecting" | "flashing" | "connected" | "disconnected";
 
 export interface HubBatterySnapshot {
   readonly voltageMv: number;
@@ -121,22 +120,12 @@ export interface HubSnapshot {
   readonly imu: HubImuSnapshot;
   readonly light: HubLightSnapshot;
   readonly ports: Readonly<Partial<Record<PortName, DeviceTypeCode>>>;
-  readonly nativePorts: Readonly<
-    Partial<Record<PortName, NativePortTelemetrySnapshot>>
-  >;
+  readonly nativePorts: Readonly<Partial<Record<PortName, NativePortTelemetrySnapshot>>>;
   readonly motors: Readonly<Partial<Record<PortName, MotorSnapshot>>>;
-  readonly forceSensors: Readonly<
-    Partial<Record<PortName, ForceSensorSnapshot>>
-  >;
-  readonly colorSensors: Readonly<
-    Partial<Record<PortName, ColorSensorSnapshot>>
-  >;
-  readonly ultrasonicSensors: Readonly<
-    Partial<Record<PortName, UltrasonicSensorSnapshot>>
-  >;
-  readonly colorDistanceSensors: Readonly<
-    Partial<Record<PortName, ColorDistanceSensorSnapshot>>
-  >;
+  readonly forceSensors: Readonly<Partial<Record<PortName, ForceSensorSnapshot>>>;
+  readonly colorSensors: Readonly<Partial<Record<PortName, ColorSensorSnapshot>>>;
+  readonly ultrasonicSensors: Readonly<Partial<Record<PortName, UltrasonicSensorSnapshot>>>;
+  readonly colorDistanceSensors: Readonly<Partial<Record<PortName, ColorDistanceSensorSnapshot>>>;
   readonly stdout: readonly string[];
   readonly lastUpdatedAt: number;
 }
@@ -155,11 +144,8 @@ export function createInitialSnapshot(
   const motors: Partial<Record<PortName, MotorSnapshot>> = {};
   const forceSensors: Partial<Record<PortName, ForceSensorSnapshot>> = {};
   const colorSensors: Partial<Record<PortName, ColorSensorSnapshot>> = {};
-  const ultrasonicSensors: Partial<Record<PortName, UltrasonicSensorSnapshot>> =
-    {};
-  const colorDistanceSensors: Partial<
-    Record<PortName, ColorDistanceSensorSnapshot>
-  > = {};
+  const ultrasonicSensors: Partial<Record<PortName, UltrasonicSensorSnapshot>> = {};
+  const colorDistanceSensors: Partial<Record<PortName, ColorDistanceSensorSnapshot>> = {};
 
   for (let i = 0; i < devices.length && i < PORT_NAMES.length; i++) {
     const port = PORT_NAMES[i]!;

@@ -35,18 +35,10 @@ describe("angle wrapping helpers", () => {
   });
 
   it("identifies absolute-encoder motors vs relative-only motors", () => {
-    expect(
-      isAbsoluteEncoderMotorDeviceId(LEGO_DEVICE_TYPE_ID.TECHNIC_L_MOTOR)
-    ).toBe(true);
-    expect(
-      isAbsoluteEncoderMotorDeviceId(LEGO_DEVICE_TYPE_ID.SPIKE_M_MOTOR)
-    ).toBe(true);
-    expect(
-      isAbsoluteEncoderMotorDeviceId(LEGO_DEVICE_TYPE_ID.INTERACTIVE_MOTOR)
-    ).toBe(false);
-    expect(
-      isAbsoluteEncoderMotorDeviceId(LEGO_DEVICE_TYPE_ID.MOVE_HUB_MOTOR)
-    ).toBe(false);
+    expect(isAbsoluteEncoderMotorDeviceId(LEGO_DEVICE_TYPE_ID.TECHNIC_L_MOTOR)).toBe(true);
+    expect(isAbsoluteEncoderMotorDeviceId(LEGO_DEVICE_TYPE_ID.SPIKE_M_MOTOR)).toBe(true);
+    expect(isAbsoluteEncoderMotorDeviceId(LEGO_DEVICE_TYPE_ID.INTERACTIVE_MOTOR)).toBe(false);
+    expect(isAbsoluteEncoderMotorDeviceId(LEGO_DEVICE_TYPE_ID.MOVE_HUB_MOTOR)).toBe(false);
   });
 });
 
@@ -89,10 +81,7 @@ describe("AngleStore implementations", () => {
     expect(store.load("hub-bad")).toBeNull();
 
     // Invalid schema returns null gracefully
-    backing.set(
-      "test-angles:hub-v2",
-      JSON.stringify({ version: 2, motors: {} })
-    );
+    backing.set("test-angles:hub-v2", JSON.stringify({ version: 2, motors: {} }));
     expect(store.load("hub-v2")).toBeNull();
 
     store.clear("hub-1");
@@ -130,19 +119,11 @@ describe("evaluateAngleRestore", () => {
 
     expect(result.status).toBe("restored");
     expect(result.restoredPorts).toEqual(["A", "B", "C", "D", "E", "F"]);
-    expect(result.details.find((d) => d.port === "A")?.restoredAngle).toBe(
-      1437
-    );
-    expect(result.details.find((d) => d.port === "B")?.restoredAngle).toBe(
-      -818
-    );
+    expect(result.details.find((d) => d.port === "A")?.restoredAngle).toBe(1437);
+    expect(result.details.find((d) => d.port === "B")?.restoredAngle).toBe(-818);
     expect(result.details.find((d) => d.port === "C")?.restoredAngle).toBe(498);
-    expect(result.details.find((d) => d.port === "D")?.restoredAngle).toBe(
-      2105
-    );
-    expect(result.details.find((d) => d.port === "E")?.restoredAngle).toBe(
-      -365
-    );
+    expect(result.details.find((d) => d.port === "D")?.restoredAngle).toBe(2105);
+    expect(result.details.find((d) => d.port === "E")?.restoredAngle).toBe(-365);
     expect(result.details.find((d) => d.port === "F")?.restoredAngle).toBe(90);
   });
 
@@ -167,9 +148,7 @@ describe("evaluateAngleRestore", () => {
 
     expect(result.status).toBe("mismatch");
     expect(result.restoredPorts).toEqual([]);
-    expect(result.details.find((d) => d.port === "A")?.status).toBe(
-      "skipped-by-policy"
-    );
+    expect(result.details.find((d) => d.port === "A")?.status).toBe("skipped-by-policy");
     expect(result.details.find((d) => d.port === "B")?.status).toBe("mismatch");
     expect(result.details.find((d) => d.port === "B")?.driftDeg).toBe(6);
   });
@@ -217,9 +196,7 @@ describe("evaluateAngleRestore", () => {
 
     expect(result.status).toBe("port-mismatch");
     expect(result.restoredPorts).toEqual([]);
-    expect(result.details.find((d) => d.port === "B")?.status).toBe(
-      "missing-motor"
-    );
+    expect(result.details.find((d) => d.port === "B")?.status).toBe("missing-motor");
   });
 
   it("excludes relative-only motors without absolute encoders and flags device mismatches", () => {
@@ -248,9 +225,7 @@ describe("evaluateAngleRestore", () => {
 
     expect(withBoost.status).toBe("restored");
     expect(withBoost.restoredPorts).toEqual(["A"]);
-    expect(withBoost.details.find((d) => d.port === "B")?.status).toBe(
-      "no-absolute-encoder"
-    );
+    expect(withBoost.details.find((d) => d.port === "B")?.status).toBe("no-absolute-encoder");
 
     const swappedModel = evaluateAngleRestore(saved, {
       A: {
@@ -260,9 +235,7 @@ describe("evaluateAngleRestore", () => {
     });
 
     expect(swappedModel.status).toBe("port-mismatch");
-    expect(swappedModel.details.find((d) => d.port === "A")?.status).toBe(
-      "device-mismatch"
-    );
+    expect(swappedModel.details.find((d) => d.port === "A")?.status).toBe("device-mismatch");
   });
 });
 
@@ -469,9 +442,7 @@ describe("attachAnglePersistence end-to-end", () => {
 
     expect(res2.status).toBe("restored");
     expect(res2.restoredPorts).toEqual(["A"]);
-    expect(res2.details.find((d) => d.port === "B")?.status).toBe(
-      "no-absolute-encoder"
-    );
+    expect(res2.details.find((d) => d.port === "B")?.status).toBe("no-absolute-encoder");
     expect(hub2.motor("A").angle).toBe(450);
 
     p2.dispose();

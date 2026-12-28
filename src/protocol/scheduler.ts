@@ -21,9 +21,7 @@ export class HubCommandError extends Error {
   readonly errorCode: number;
 
   constructor(seq: number, errorCode: number, message?: string) {
-    super(
-      message ?? `Hub command seq=${seq} failed with error code ${errorCode}`
-    );
+    super(message ?? `Hub command seq=${seq} failed with error code ${errorCode}`);
     this.name = "HubCommandError";
     this.seq = seq;
     this.errorCode = errorCode;
@@ -114,11 +112,7 @@ export class CommandScheduler {
    * Coalescing (latest-wins) command keyed by resource.
    * Overwrites any unsent coalesced command for the same resource while a BLE write is in flight.
    */
-  coalesce(
-    resourceKey: string,
-    opcode: HostOpcode,
-    payload: Uint8Array = new Uint8Array(0)
-  ): void {
+  coalesce(resourceKey: string, opcode: HostOpcode, payload: Uint8Array = new Uint8Array(0)): void {
     if (this.disposed) {
       return;
     }
@@ -275,10 +269,7 @@ export class CommandScheduler {
     this.flushing = true;
 
     try {
-      while (
-        !this.disposed &&
-        (this.queuedCommands.length > 0 || this.coalesceSlots.size > 0)
-      ) {
+      while (!this.disposed && (this.queuedCommands.length > 0 || this.coalesceSlots.size > 0)) {
         const maxStdinBytes = Math.max(1, this.maxWriteSize - 1);
         const batchFrames: Uint8Array[] = [];
         const batchedQueued: QueuedCommandItem[] = [];
@@ -288,10 +279,7 @@ export class CommandScheduler {
         while (this.queuedCommands.length > 0) {
           const next = this.queuedCommands[0]!;
           const frame = encodeFrame(next.seq, next.opcode, next.payload);
-          if (
-            batchFrames.length > 0 &&
-            batchByteLen + frame.length > maxStdinBytes
-          ) {
+          if (batchFrames.length > 0 && batchByteLen + frame.length > maxStdinBytes) {
             break;
           }
           this.queuedCommands.shift();
@@ -307,10 +295,7 @@ export class CommandScheduler {
         if (this.coalesceSlots.size > 0 && batchByteLen < maxStdinBytes) {
           for (const [key, slot] of Array.from(this.coalesceSlots.entries())) {
             const frame = encodeFrame(0, slot.opcode, slot.payload);
-            if (
-              batchFrames.length > 0 &&
-              batchByteLen + frame.length > maxStdinBytes
-            ) {
+            if (batchFrames.length > 0 && batchByteLen + frame.length > maxStdinBytes) {
               break;
             }
             this.coalesceSlots.delete(key);
@@ -337,9 +322,7 @@ export class CommandScheduler {
             rpc.timer = setTimeout(() => {
               this.clearRpc(item.seq);
               item.reject(
-                new Error(
-                  `Hub command seq=${item.seq} timed out after ${item.timeoutMs}ms`
-                )
+                new Error(`Hub command seq=${item.seq} timed out after ${item.timeoutMs}ms`)
               );
             }, item.timeoutMs);
           }

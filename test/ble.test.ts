@@ -115,9 +115,7 @@ describe("ensureRuntimeRunning", () => {
       if (data[0] === PYBRICKS_COMMAND.START_USER_PROGRAM) {
         startCount++;
         if (startCount === 2) {
-          const msg = new TextEncoder().encode(
-            "Traceback:\nImportError: no module named 'foo'\n"
-          );
+          const msg = new TextEncoder().encode("Traceback:\nImportError: no module named 'foo'\n");
           const notif = new Uint8Array(1 + msg.length);
           notif[0] = PYBRICKS_EVENT.WRITE_STDOUT;
           notif.set(msg, 1);
@@ -251,9 +249,7 @@ describe("ensureRuntimeRunning", () => {
     );
 
     expect(result.flashed).toBe(true);
-    expect(
-      commands.filter((c) => c === PYBRICKS_COMMAND.START_USER_PROGRAM)
-    ).toHaveLength(1);
+    expect(commands.filter((c) => c === PYBRICKS_COMMAND.START_USER_PROGRAM)).toHaveLength(1);
     expect(commands.indexOf(PYBRICKS_COMMAND.WRITE_USER_RAM)).toBeLessThan(
       commands.indexOf(PYBRICKS_COMMAND.START_USER_PROGRAM)
     );
@@ -336,12 +332,7 @@ describe("Pybricks v4.1 native telemetry", () => {
     const m2Payload = new Uint8Array(4);
     new DataView(m2Payload.buffer).setInt32(0, 720, true);
 
-    const buildMsg = (
-      id: number,
-      location: number,
-      mode: number,
-      payload: Uint8Array
-    ) => {
+    const buildMsg = (id: number, location: number, mode: number, payload: Uint8Array) => {
       const buf = new Uint8Array(2 + 6 + payload.length);
       const v = new DataView(buf.buffer);
       v.setUint16(0, 6 + payload.length, true);
@@ -385,8 +376,10 @@ describe("Pybricks v4.1 native telemetry", () => {
       done: null,
     });
 
-    expect(
-      Array.from(encodeSetTelemetryLevel(PYBRICKS_TELEMETRY_LEVEL.MINIMAL))
-    ).toEqual([PYBRICKS_COMMAND.WRITE_TELEMETRY, 0, 1]);
+    expect(Array.from(encodeSetTelemetryLevel(PYBRICKS_TELEMETRY_LEVEL.MINIMAL))).toEqual([
+      PYBRICKS_COMMAND.WRITE_TELEMETRY,
+      0,
+      1,
+    ]);
   });
 });

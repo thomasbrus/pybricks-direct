@@ -1,8 +1,4 @@
-import type {
-  BleTransport,
-  DisconnectListener,
-  NotificationListener,
-} from "./types";
+import type { BleTransport, DisconnectListener, NotificationListener } from "./types";
 import { WriteQueue } from "./write-queue";
 
 export interface MockTransportOptions {
@@ -15,10 +11,7 @@ export interface MockTransportOptions {
   maxUserProgramSize?: number;
   numOfSlots?: number;
   pnpId?: Uint8Array;
-  onWrite?: (
-    data: Uint8Array,
-    transport: MockTransport
-  ) => void | Promise<void>;
+  onWrite?: (data: Uint8Array, transport: MockTransport) => void | Promise<void>;
 }
 
 function encodeCapabilities(
@@ -60,10 +53,7 @@ export class MockTransport implements BleTransport {
   private readonly pnpIdBytes: Uint8Array;
   private readonly connectLatencyMs: number;
   private writeLatencyMs: number;
-  private onWriteHandler?: (
-    data: Uint8Array,
-    transport: MockTransport
-  ) => void | Promise<void>;
+  private onWriteHandler?: (data: Uint8Array, transport: MockTransport) => void | Promise<void>;
 
   constructor(options: MockTransportOptions = {}) {
     this.deviceId = options.deviceId;
@@ -97,18 +87,14 @@ export class MockTransport implements BleTransport {
   }
 
   setOnWrite(
-    handler:
-      | ((data: Uint8Array, transport: MockTransport) => void | Promise<void>)
-      | undefined
+    handler: ((data: Uint8Array, transport: MockTransport) => void | Promise<void>) | undefined
   ): void {
     this.onWriteHandler = handler;
   }
 
   async connect(): Promise<void> {
     if (this.connectLatencyMs > 0) {
-      await new Promise((resolve) =>
-        setTimeout(resolve, this.connectLatencyMs)
-      );
+      await new Promise((resolve) => setTimeout(resolve, this.connectLatencyMs));
     }
     this.isConnected = true;
   }
@@ -150,9 +136,7 @@ export class MockTransport implements BleTransport {
         throw new Error("Cannot write: mock transport is not connected.");
       }
       if (this.writeLatencyMs > 0) {
-        await new Promise((resolve) =>
-          setTimeout(resolve, this.writeLatencyMs)
-        );
+        await new Promise((resolve) => setTimeout(resolve, this.writeLatencyMs));
       }
       if (!this.isConnected) {
         throw new Error("Write aborted: mock transport disconnected.");

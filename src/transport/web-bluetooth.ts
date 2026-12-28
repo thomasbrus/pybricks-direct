@@ -1,10 +1,6 @@
 /// <reference types="web-bluetooth" />
 
-import type {
-  BleTransport,
-  DisconnectListener,
-  NotificationListener,
-} from "./types";
+import type { BleTransport, DisconnectListener, NotificationListener } from "./types";
 import { WriteQueue } from "./write-queue";
 
 const PYBRICKS_SERVICE_UUID = "c5f50001-8280-46da-89f4-6d8051e4aeef";
@@ -66,10 +62,7 @@ export class WebBluetoothTransport implements BleTransport {
     const device = this.device;
     this.cleanupHandles();
     if (device) {
-      device.removeEventListener(
-        "gattserverdisconnected",
-        this.handleGattDisconnected
-      );
+      device.removeEventListener("gattserverdisconnected", this.handleGattDisconnected);
     }
     this.writeQueue.clear(new Error("BLE device disconnected"));
     if (!wasActive) {
@@ -89,9 +82,7 @@ export class WebBluetoothTransport implements BleTransport {
 
     const filter: BluetoothLEScanFilter = {
       services: [PYBRICKS_SERVICE_UUID],
-      ...(this.options.namePrefix
-        ? { namePrefix: this.options.namePrefix }
-        : {}),
+      ...(this.options.namePrefix ? { namePrefix: this.options.namePrefix } : {}),
     };
 
     const device = await navigator.bluetooth.requestDevice({
@@ -105,33 +96,22 @@ export class WebBluetoothTransport implements BleTransport {
 
     this.options.onDeviceSelected?.(device.id);
 
-    device.addEventListener(
-      "gattserverdisconnected",
-      this.handleGattDisconnected
-    );
+    device.addEventListener("gattserverdisconnected", this.handleGattDisconnected);
 
     const server = await device.gatt.connect();
-    const pybricksService = await server.getPrimaryService(
-      PYBRICKS_SERVICE_UUID
-    );
-    const controlChar = await pybricksService.getCharacteristic(
-      PYBRICKS_CONTROL_CHAR_UUID
-    );
+    const pybricksService = await server.getPrimaryService(PYBRICKS_SERVICE_UUID);
+    const controlChar = await pybricksService.getCharacteristic(PYBRICKS_CONTROL_CHAR_UUID);
 
     let capabilitiesChar: BluetoothRemoteGATTCharacteristic | null = null;
     try {
-      capabilitiesChar = await pybricksService.getCharacteristic(
-        PYBRICKS_CAPABILITIES_CHAR_UUID
-      );
+      capabilitiesChar = await pybricksService.getCharacteristic(PYBRICKS_CAPABILITIES_CHAR_UUID);
     } catch {
       capabilitiesChar = null;
     }
 
     let pnpIdChar: BluetoothRemoteGATTCharacteristic | null = null;
     try {
-      const deviceInfoService = await server.getPrimaryService(
-        DEVICE_INFO_SERVICE_UUID
-      );
+      const deviceInfoService = await server.getPrimaryService(DEVICE_INFO_SERVICE_UUID);
       pnpIdChar = await deviceInfoService.getCharacteristic(PNP_ID_CHAR_UUID);
     } catch {
       pnpIdChar = null;
@@ -156,10 +136,7 @@ export class WebBluetoothTransport implements BleTransport {
     this.cleanupHandles();
     this.writeQueue.clear(new Error("BLE transport disconnected"));
     if (device) {
-      device.removeEventListener(
-        "gattserverdisconnected",
-        this.handleGattDisconnected
-      );
+      device.removeEventListener("gattserverdisconnected", this.handleGattDisconnected);
     }
     if (server?.connected) {
       server.disconnect();
@@ -171,9 +148,7 @@ export class WebBluetoothTransport implements BleTransport {
       return null;
     }
     const view = await this.pnpIdChar.readValue();
-    return new Uint8Array(
-      view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength)
-    );
+    return new Uint8Array(view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength));
   }
 
   async readCapabilities(): Promise<Uint8Array | null> {
@@ -181,9 +156,7 @@ export class WebBluetoothTransport implements BleTransport {
       return null;
     }
     const view = await this.capabilitiesChar.readValue();
-    return new Uint8Array(
-      view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength)
-    );
+    return new Uint8Array(view.buffer.slice(view.byteOffset, view.byteOffset + view.byteLength));
   }
 
   writeControl(data: Uint8Array): Promise<void> {

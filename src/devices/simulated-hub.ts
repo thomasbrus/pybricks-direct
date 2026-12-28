@@ -6,11 +6,7 @@ import {
   PYBRICKS_TELEMETRY_MANUFACTURER,
 } from "../ble/constants";
 import { PROTOCOL_VERSION, RUNTIME_HASH } from "../generated/runtime";
-import {
-  FrameParser,
-  encodeTelemetryPacket,
-  type TelemetryPacket,
-} from "../protocol/codec";
+import { FrameParser, encodeTelemetryPacket, type TelemetryPacket } from "../protocol/codec";
 import {
   ACK_STATUS,
   DEVICE_TYPE,
@@ -57,9 +53,7 @@ export interface SimulatedHubOptions {
   /** Optional initial physical rotor angles (in degrees) per port index. */
   initialMotorAngles?: readonly number[];
   /** Optional physical rotor end-stops (in degrees) per port index for `runUntilStalled` (falls back to ±90°). */
-  motorMechanicalLimits?: readonly (
-    SimulatedMotorMechanicalLimits | null | undefined
-  )[];
+  motorMechanicalLimits?: readonly (SimulatedMotorMechanicalLimits | null | undefined)[];
   /** Optional native LEGO device IDs per port index for motors (defaults to Technic Large / SPIKE Medium). */
   motorDeviceIds?: readonly number[];
   /** Optional simulated Force Sensor input (0..10 N, or null for idle). */
@@ -138,9 +132,7 @@ interface RawNativeTelemetryItem {
   payload: Uint8Array;
 }
 
-function wrapNativeTelemetry(
-  items: readonly RawNativeTelemetryItem[]
-): Uint8Array {
+function wrapNativeTelemetry(items: readonly RawNativeTelemetryItem[]): Uint8Array {
   let totalBytes = 1;
   for (const item of items) {
     totalBytes += 2 + 6 + item.payload.length;
@@ -167,9 +159,7 @@ function wrapNativeTelemetry(
  * Creates a MockTransport wired to an in-memory Pybricks hub simulator.
  * Exercises the real binary protocol, auto-flash handshake, watchdog, motor preemption, and telemetry.
  */
-export function createSimulatedTransport(
-  options: SimulatedHubOptions = {}
-): MockTransport {
+export function createSimulatedTransport(options: SimulatedHubOptions = {}): MockTransport {
   const devices: DeviceTypeCode[] = options.devices ?? [
     DEVICE_TYPE.MOTOR,
     DEVICE_TYPE.COLOR_DISTANCE_SENSOR,
@@ -181,9 +171,7 @@ export function createSimulatedTransport(
   const watchdogTimeoutMs = options.watchdogTimeoutMs ?? 500;
   const lifecycleTiming = options.lifecycleTiming ?? {};
   const sleep = (ms: number): Promise<void> =>
-    ms > 0
-      ? new Promise((resolve) => setTimeout(resolve, ms))
-      : Promise.resolve();
+    ms > 0 ? new Promise((resolve) => setTimeout(resolve, ms)) : Promise.resolve();
   let hasFlashed = !(options.requireFlash ?? false);
   let justFlashed = false;
   let uploadedSize = 0;
@@ -222,9 +210,7 @@ export function createSimulatedTransport(
     if (seq === 0) {
       return;
     }
-    transport.emitNotification(
-      wrapAppData({ type: "ack", seq, status, errorCode })
-    );
+    transport.emitNotification(wrapAppData({ type: "ack", seq, status, errorCode }));
   };
 
   const preemptMotor = (transport: MockTransport, idx: number) => {
@@ -274,13 +260,9 @@ export function createSimulatedTransport(
     lastRxAt = Date.now();
     watchdogTripped = false;
 
-    transport.emitNotification(
-      wrapStatusReport(PYBRICKS_STATUS_FLAG.USER_PROGRAM_RUNNING)
-    );
+    transport.emitNotification(wrapStatusReport(PYBRICKS_STATUS_FLAG.USER_PROGRAM_RUNNING));
 
-    transport.emitNotification(
-      wrapStdout("[sim] Pybricks runtime v1 booted (TechnicHub)\n")
-    );
+    transport.emitNotification(wrapStdout("[sim] Pybricks runtime v1 booted (TechnicHub)\n"));
 
     transport.emitNotification(
       wrapAppData({
@@ -367,9 +349,7 @@ export function createSimulatedTransport(
             m.speed = 0;
           }
         });
-        transport.emitNotification(
-          wrapStdout("[sim] Watchdog tripped — braking motors\n")
-        );
+        transport.emitNotification(wrapStdout("[sim] Watchdog tripped — braking motors\n"));
         transport.emitNotification(wrapAppData({ type: "watchdog_tripped" }));
       }
 
@@ -377,17 +357,14 @@ export function createSimulatedTransport(
       const pitch = Math.round(Math.sin(simTimeSec * 0.7) * 4);
       const roll = Math.round(Math.cos(simTimeSec * 0.5) * 3);
       const heading = Math.round(((simTimeSec * 6) % 360) - 180);
-      transport.emitNotification(
-        wrapAppData({ type: "hub_imu", pitch, roll, heading })
-      );
+      transport.emitNotification(wrapAppData({ type: "hub_imu", pitch, roll, heading }));
 
       motors.forEach((m, idx) => {
         if (!m) {
           return;
         }
         if (m.activeSeq !== 0) {
-          const step =
-            Math.sign(m.remainingAngle) * Math.abs(m.targetSpeed) * dtSec;
+          const step = Math.sign(m.remainingAngle) * Math.abs(m.targetSpeed) * dtSec;
           if (Math.abs(step) >= Math.abs(m.remainingAngle)) {
             m.angle += m.remainingAngle;
             m.physicalAngle += m.remainingAngle;
@@ -431,12 +408,8 @@ export function createSimulatedTransport(
         }
 
         const torqueCap =
-          m.stallDutyLimit !== null
-            ? Math.max(1, Math.round((350 * m.stallDutyLimit) / 100))
-            : 350;
-        m.load = m.stalled
-          ? torqueCap
-          : Math.min(torqueCap, Math.round(Math.abs(m.speed) * 0.12));
+          m.stallDutyLimit !== null ? Math.max(1, Math.round((350 * m.stallDutyLimit) / 100)) : 350;
+        m.load = m.stalled ? torqueCap : Math.min(torqueCap, Math.round(Math.abs(m.speed) * 0.12));
         if (m.stalled && !m.stallMode) {
           m.stallDutyLimit = null;
         }
@@ -517,10 +490,7 @@ export function createSimulatedTransport(
               presence: false,
             })
           );
-        } else if (
-          dtype === DEVICE_TYPE.COLOR_DISTANCE_SENSOR &&
-          tickCount % 2 === 0
-        ) {
+        } else if (dtype === DEVICE_TYPE.COLOR_DISTANCE_SENSOR && tickCount % 2 === 0) {
           transport.emitNotification(
             wrapAppData({
               type: "color_distance_sensor_state",
@@ -545,16 +515,11 @@ export function createSimulatedTransport(
         const view = new DataView(payload.buffer);
         view.setInt32(0, Math.round(m.angle), true);
         view.setInt16(4, Math.round(m.speed), true);
-        view.setUint8(
-          6,
-          (m.activeSeq === 0 ? 0x01 : 0) | (m.stalled ? 0x02 : 0)
-        );
+        view.setUint8(6, (m.activeSeq === 0 ? 0x01 : 0) | (m.stalled ? 0x02 : 0));
         nativeItems.push({
           deviceId:
             options.motorDeviceIds?.[idx] ??
-            (idx === 0
-              ? LEGO_DEVICE_TYPE_ID.TECHNIC_L_MOTOR
-              : LEGO_DEVICE_TYPE_ID.SPIKE_M_MOTOR),
+            (idx === 0 ? LEGO_DEVICE_TYPE_ID.TECHNIC_L_MOTOR : LEGO_DEVICE_TYPE_ID.SPIKE_M_MOTOR),
           location: idx,
           mode: 0,
           payload,
@@ -602,20 +567,14 @@ export function createSimulatedTransport(
             return;
           }
           if (data.length >= 5) {
-            const view = new DataView(
-              data.buffer,
-              data.byteOffset,
-              data.byteLength
-            );
+            const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
             const size = view.getUint32(1, true);
             if (size === 0) {
               uploadedSize = 0;
             } else if (uploadedSize >= size) {
               hasFlashed = true;
               justFlashed = true;
-              t.emitNotification(
-                wrapStdout(`[sim] Flashed ${size} bytes to slot 0\n`)
-              );
+              t.emitNotification(wrapStdout(`[sim] Flashed ${size} bytes to slot 0\n`));
             }
           }
           break;
@@ -766,18 +725,15 @@ export function createSimulatedTransport(
                 preemptMotor(t, portIdx);
                 m.activeSeq = frame.seq;
                 m.stallMode = true;
-                m.stallDutyLimit =
-                  dutyLimit > 0 && dutyLimit < 100 ? dutyLimit : null;
+                m.stallDutyLimit = dutyLimit > 0 && dutyLimit < 100 ? dutyLimit : null;
                 m.targetSpeed = Math.max(100, Math.abs(speed));
                 const limits = options.motorMechanicalLimits?.[portIdx];
-                const physicalLimit =
-                  speed >= 0 ? limits?.maxAngle : limits?.minAngle;
+                const physicalLimit = speed >= 0 ? limits?.maxAngle : limits?.minAngle;
                 const delta =
                   physicalLimit !== undefined
                     ? physicalLimit - m.physicalAngle
                     : (speed >= 0 ? 90 : -90) - m.angle;
-                m.remainingAngle =
-                  speed >= 0 ? Math.max(0, delta) : Math.min(0, delta);
+                m.remainingAngle = speed >= 0 ? Math.max(0, delta) : Math.min(0, delta);
                 emitAck(t, frame.seq, ACK_STATUS.ACK);
                 break;
               }

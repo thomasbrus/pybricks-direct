@@ -56,18 +56,12 @@ export function evaluateAngleRestore(
   liveMotors: Readonly<Partial<Record<PortName, LiveMotorBootState>>>,
   options: EvaluateAngleRestoreOptions = {}
 ): AngleRestoreResult {
-  const toleranceDeg = Math.max(
-    0,
-    options.toleranceDeg ?? DEFAULT_ANGLE_TOLERANCE_DEG
-  );
+  const toleranceDeg = Math.max(0, options.toleranceDeg ?? DEFAULT_ANGLE_TOLERANCE_DEG);
   const policy = options.policy ?? "all-motors";
-  const explicitPorts = options.ports
-    ? normalizePortList(options.ports)
-    : undefined;
+  const explicitPorts = options.ports ? normalizePortList(options.ports) : undefined;
 
   const candidatePorts =
-    explicitPorts ??
-    PORT_NAMES.filter((port) => liveMotors[port] !== undefined);
+    explicitPorts ?? PORT_NAMES.filter((port) => liveMotors[port] !== undefined);
 
   const details: PortAngleRestoreDetail[] = [];
   const eligiblePorts: PortName[] = [];
@@ -93,9 +87,7 @@ export function evaluateAngleRestore(
     };
   }
 
-  const savedPorts = saved
-    ? PORT_NAMES.filter((port) => saved.motors[port] !== undefined)
-    : [];
+  const savedPorts = saved ? PORT_NAMES.filter((port) => saved.motors[port] !== undefined) : [];
 
   if (!saved || savedPorts.length === 0) {
     for (const port of eligiblePorts) {
@@ -218,9 +210,7 @@ export function evaluateAngleRestore(
       status: hasAngleMismatch ? "mismatch" : "port-mismatch",
       restoredPorts: [],
       details: allDetails.map((item) =>
-        item.status === "restored"
-          ? { ...item, status: "skipped-by-policy" }
-          : item
+        item.status === "restored" ? { ...item, status: "skipped-by-policy" } : item
       ),
     };
   }
@@ -244,9 +234,7 @@ function getTrackedEligibleMotors(
   snapshot: HubSnapshot,
   explicitPorts: readonly PortName[] | undefined
 ): MotorSnapshot[] {
-  const ports =
-    explicitPorts ??
-    PORT_NAMES.filter((port) => snapshot.motors[port] !== undefined);
+  const ports = explicitPorts ?? PORT_NAMES.filter((port) => snapshot.motors[port] !== undefined);
   const out: MotorSnapshot[] = [];
   for (const port of ports) {
     const motor = snapshot.motors[port];
@@ -296,9 +284,7 @@ function serializeMotorRecords(
     if (!entry) {
       continue;
     }
-    parts.push(
-      `${port}:${entry.angle}:${entry.expectedRawAngle}:${entry.deviceId ?? ""}`
-    );
+    parts.push(`${port}:${entry.angle}:${entry.expectedRawAngle}:${entry.deviceId ?? ""}`);
   }
   return parts.join("|");
 }
@@ -333,26 +319,15 @@ export function attachAnglePersistence(
   }
 
   const store = options.store ?? createLocalStorageAngleStore();
-  const explicitPorts = options.ports
-    ? normalizePortList(options.ports)
-    : undefined;
-  const toleranceDeg = Math.max(
-    0,
-    options.toleranceDeg ?? DEFAULT_ANGLE_TOLERANCE_DEG
-  );
+  const explicitPorts = options.ports ? normalizePortList(options.ports) : undefined;
+  const toleranceDeg = Math.max(0, options.toleranceDeg ?? DEFAULT_ANGLE_TOLERANCE_DEG);
   const policy = options.policy ?? "all-motors";
   const stationarySpeedDegS = Math.max(
     0,
     options.stationarySpeedDegS ?? DEFAULT_STATIONARY_SPEED_DEG_S
   );
-  const saveIntervalMs = Math.max(
-    0,
-    options.saveIntervalMs ?? DEFAULT_SAVE_INTERVAL_MS
-  );
-  const bootTimeoutMs = Math.max(
-    1,
-    options.bootTimeoutMs ?? DEFAULT_BOOT_TIMEOUT_MS
-  );
+  const saveIntervalMs = Math.max(0, options.saveIntervalMs ?? DEFAULT_SAVE_INTERVAL_MS);
+  const bootTimeoutMs = Math.max(1, options.bootTimeoutMs ?? DEFAULT_BOOT_TIMEOUT_MS);
   const onRestore = options.onRestore;
 
   let disposed = false;
@@ -421,11 +396,7 @@ export function attachAnglePersistence(
 
     if (!force) {
       for (const motor of motors) {
-        if (
-          !motor.hasTelemetry ||
-          motor.busy ||
-          Math.abs(motor.speed) > stationarySpeedDegS
-        ) {
+        if (!motor.hasTelemetry || motor.busy || Math.abs(motor.speed) > stationarySpeedDegS) {
           return;
         }
       }
@@ -455,10 +426,7 @@ export function attachAnglePersistence(
       return;
     }
 
-    const currentFingerprint = captureSnapshotFingerprint(
-      snapshot,
-      explicitPorts
-    );
+    const currentFingerprint = captureSnapshotFingerprint(snapshot, explicitPorts);
     if (!allowAutoSave) {
       if (
         !hasChangedSinceRestore &&
@@ -477,11 +445,7 @@ export function attachAnglePersistence(
       return;
     }
     for (const motor of motors) {
-      if (
-        !motor.hasTelemetry ||
-        motor.busy ||
-        Math.abs(motor.speed) > stationarySpeedDegS
-      ) {
+      if (!motor.hasTelemetry || motor.busy || Math.abs(motor.speed) > stationarySpeedDegS) {
         clearSaveTimer();
         return;
       }
@@ -508,31 +472,21 @@ export function attachAnglePersistence(
 
   function hasAllExpectedTelemetry(snapshot: HubSnapshot): boolean {
     const candidatePorts =
-      explicitPorts ??
-      PORT_NAMES.filter((port) => snapshot.motors[port] !== undefined);
+      explicitPorts ?? PORT_NAMES.filter((port) => snapshot.motors[port] !== undefined);
 
     // For explicit ports, wait for every *connected* requested motor to emit
     // telemetry (missing ports are handled by `evaluateAngleRestore`).
-    const connectedPorts = candidatePorts.filter(
-      (port) => snapshot.motors[port] !== undefined
-    );
+    const connectedPorts = candidatePorts.filter((port) => snapshot.motors[port] !== undefined);
 
     if (connectedPorts.length === 0) {
       return true;
     }
 
-    return connectedPorts.every(
-      (port) => snapshot.motors[port]?.hasTelemetry === true
-    );
+    return connectedPorts.every((port) => snapshot.motors[port]?.hasTelemetry === true);
   }
 
   function flushPendingSave(snapshot: HubSnapshot) {
-    if (
-      saveTimer === null ||
-      !allowAutoSave ||
-      restoreInProgress ||
-      waitingForBootTelemetry
-    ) {
+    if (saveTimer === null || !allowAutoSave || restoreInProgress || waitingForBootTelemetry) {
       clearSaveTimer();
       return;
     }
@@ -542,11 +496,7 @@ export function attachAnglePersistence(
       return;
     }
     for (const motor of motors) {
-      if (
-        !motor.hasTelemetry ||
-        motor.busy ||
-        Math.abs(motor.speed) > stationarySpeedDegS
-      ) {
+      if (!motor.hasTelemetry || motor.busy || Math.abs(motor.speed) > stationarySpeedDegS) {
         return;
       }
     }
@@ -583,10 +533,7 @@ export function attachAnglePersistence(
     if (disposed || cycleId !== restoreCycleId) {
       return;
     }
-    if (
-      hub.snapshot.connectionState !== "connected" ||
-      !hub.snapshot.programRunning
-    ) {
+    if (hub.snapshot.connectionState !== "connected" || !hub.snapshot.programRunning) {
       finishCycle(cycleId, {
         status: "disconnected",
         restoredPorts: [],
@@ -615,16 +562,13 @@ export function attachAnglePersistence(
     });
 
     const restoredDetails = evaluation.details.filter(
-      (detail) =>
-        detail.status === "restored" && detail.restoredAngle !== undefined
+      (detail) => detail.status === "restored" && detail.restoredAngle !== undefined
     );
 
     if (restoredDetails.length > 0) {
       try {
         await Promise.all(
-          restoredDetails.map((detail) =>
-            hub.motor(detail.port).resetAngle(detail.restoredAngle!)
-          )
+          restoredDetails.map((detail) => hub.motor(detail.port).resetAngle(detail.restoredAngle!))
         );
       } catch {
         if (disposed || cycleId !== restoreCycleId) {
@@ -643,24 +587,16 @@ export function attachAnglePersistence(
       return;
     }
 
-    baselineFingerprint = captureSnapshotFingerprint(
-      hub.snapshot,
-      explicitPorts
-    );
+    baselineFingerprint = captureSnapshotFingerprint(hub.snapshot, explicitPorts);
     hasChangedSinceRestore = false;
-    allowAutoSave =
-      evaluation.status === "restored" || evaluation.status === "partial";
+    allowAutoSave = evaluation.status === "restored" || evaluation.status === "partial";
 
     if (allowAutoSave) {
-      const record = buildStoredRecord(
-        getTrackedEligibleMotors(hub.snapshot, explicitPorts)
-      );
+      const record = buildStoredRecord(getTrackedEligibleMotors(hub.snapshot, explicitPorts));
       if (record) {
         const fingerprint = serializeMotorRecords(record.motors);
         lastSavedFingerprint = fingerprint;
-        const hadDrift = restoredDetails.some(
-          (detail) => (detail.driftDeg ?? 0) !== 0
-        );
+        const hadDrift = restoredDetails.some((detail) => (detail.driftDeg ?? 0) !== 0);
         if (hadDrift) {
           lastSavedAt = Date.now();
           await store.save(hubId!, record);

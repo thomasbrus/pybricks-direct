@@ -46,8 +46,7 @@ async function main(): Promise<void> {
   );
 
   const require = createRequire(import.meta.url);
-  const wasmFilePath =
-    require.resolve("@pybricks/mpy-cross-v6/build/mpy-cross-v6.wasm");
+  const wasmFilePath = require.resolve("@pybricks/mpy-cross-v6/build/mpy-cross-v6.wasm");
   const wasmDataUrl = `data:application/wasm;base64,${readFileSync(wasmFilePath).toString("base64")}`;
 
   const result = await compile("__main__.py", stampedSource, [], wasmDataUrl);
@@ -68,9 +67,7 @@ export const RUNTIME_MPY = new Uint8Array([${byteList}])
 
   mkdirSync(dirname(outputTsPath), { recursive: true });
   writeFileSync(outputTsPath, generated, "utf8");
-  console.log(
-    `Built program.py -> ${multiMpy.length} bytes (multi-mpy6), hash=${hexHash}`
-  );
+  console.log(`Built program.py -> ${multiMpy.length} bytes (multi-mpy6), hash=${hexHash}`);
 }
 
 await main();

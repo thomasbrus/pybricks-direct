@@ -42,8 +42,7 @@ export const TELEMETRY_PACKET = {
   COLOR_DISTANCE_SENSOR_STATE: 0x33,
 } as const;
 
-export type TelemetryPacketId =
-  (typeof TELEMETRY_PACKET)[keyof typeof TELEMETRY_PACKET];
+export type TelemetryPacketId = (typeof TELEMETRY_PACKET)[keyof typeof TELEMETRY_PACKET];
 
 export const ACK_STATUS = {
   ACK: 0,

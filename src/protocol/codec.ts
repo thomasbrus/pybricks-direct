@@ -159,11 +159,7 @@ export function encodeShutdownPayload(): Uint8Array {
   return EMPTY_PAYLOAD;
 }
 
-export function encodeLightOnPayload(
-  h: number,
-  s: number,
-  v: number
-): Uint8Array {
+export function encodeLightOnPayload(h: number, s: number, v: number): Uint8Array {
   const buf = new ArrayBuffer(4);
   const view = new DataView(buf);
   view.setUint16(0, Math.max(0, Math.min(360, Math.round(h))), true);
@@ -176,10 +172,7 @@ export function encodeLightOffPayload(): Uint8Array {
   return EMPTY_PAYLOAD;
 }
 
-export function encodeMotorRunPayload(
-  portIndex: number,
-  speed: number
-): Uint8Array {
+export function encodeMotorRunPayload(portIndex: number, speed: number): Uint8Array {
   const buf = new ArrayBuffer(3);
   const view = new DataView(buf);
   view.setUint8(0, portIndex & 0xff);
@@ -187,10 +180,7 @@ export function encodeMotorRunPayload(
   return new Uint8Array(buf);
 }
 
-export function encodeMotorDcPayload(
-  portIndex: number,
-  duty: number
-): Uint8Array {
+export function encodeMotorDcPayload(portIndex: number, duty: number): Uint8Array {
   const buf = new ArrayBuffer(2);
   const view = new DataView(buf);
   view.setUint8(0, portIndex & 0xff);
@@ -223,10 +213,7 @@ export function encodeMotorRunAnglePayload(
   return new Uint8Array(buf);
 }
 
-export function encodeMotorResetAnglePayload(
-  portIndex: number,
-  angle: number
-): Uint8Array {
+export function encodeMotorResetAnglePayload(portIndex: number, angle: number): Uint8Array {
   const buf = new ArrayBuffer(5);
   const view = new DataView(buf);
   view.setUint8(0, portIndex & 0xff);
@@ -234,10 +221,7 @@ export function encodeMotorResetAnglePayload(
   return new Uint8Array(buf);
 }
 
-export function encodeMotorTrackTargetPayload(
-  portIndex: number,
-  targetAngle: number
-): Uint8Array {
+export function encodeMotorTrackTargetPayload(portIndex: number, targetAngle: number): Uint8Array {
   const buf = new ArrayBuffer(5);
   const view = new DataView(buf);
   view.setUint8(0, portIndex & 0xff);
@@ -335,9 +319,7 @@ export class FrameParser {
   }
 }
 
-export function decodeTelemetryPacket(
-  data: Uint8Array
-): TelemetryPacket | null {
+export function decodeTelemetryPacket(data: Uint8Array): TelemetryPacket | null {
   if (data.length === 0) {
     return null;
   }
@@ -613,10 +595,7 @@ export function encodeTelemetryPacket(packet: TelemetryPacket): Uint8Array {
       view.setUint16(2, Math.max(0, Math.min(360, Math.round(packet.h))), true);
       view.setUint8(4, Math.max(0, Math.min(100, Math.round(packet.s))));
       view.setUint8(5, Math.max(0, Math.min(100, Math.round(packet.v))));
-      view.setUint8(
-        6,
-        Math.max(0, Math.min(100, Math.round(packet.reflection)))
-      );
+      view.setUint8(6, Math.max(0, Math.min(100, Math.round(packet.reflection))));
       view.setUint8(7, packet.colorCode & 0xff);
       return new Uint8Array(buf);
     }
@@ -626,11 +605,7 @@ export function encodeTelemetryPacket(packet: TelemetryPacket): Uint8Array {
       const view = new DataView(buf);
       view.setUint8(0, TELEMETRY_PACKET.ULTRASONIC_SENSOR_STATE);
       view.setUint8(1, packet.port & 0xff);
-      view.setUint16(
-        2,
-        Math.max(0, Math.min(2000, Math.round(packet.distanceMm))),
-        true
-      );
+      view.setUint16(2, Math.max(0, Math.min(2000, Math.round(packet.distanceMm))), true);
       view.setUint8(4, packet.presence ? ULTRASONIC_SENSOR_FLAG.PRESENCE : 0);
       return new Uint8Array(buf);
     }
@@ -643,14 +618,8 @@ export function encodeTelemetryPacket(packet: TelemetryPacket): Uint8Array {
       view.setUint16(2, Math.max(0, Math.min(360, Math.round(packet.h))), true);
       view.setUint8(4, Math.max(0, Math.min(100, Math.round(packet.s))));
       view.setUint8(5, Math.max(0, Math.min(100, Math.round(packet.v))));
-      view.setUint8(
-        6,
-        Math.max(0, Math.min(100, Math.round(packet.reflection)))
-      );
-      view.setUint8(
-        7,
-        Math.max(0, Math.min(100, Math.round(packet.distancePct)))
-      );
+      view.setUint8(6, Math.max(0, Math.min(100, Math.round(packet.reflection))));
+      view.setUint8(7, Math.max(0, Math.min(100, Math.round(packet.distancePct))));
       view.setUint8(8, packet.colorCode & 0xff);
       return new Uint8Array(buf);
     }

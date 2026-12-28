@@ -7,11 +7,7 @@ import {
   isMotorWithRotationSensorDeviceId,
   type PybricksTelemetryLevel,
 } from "../ble/constants";
-import {
-  ensureRuntimeRunning,
-  stopUserProgram,
-  type FlashProgress,
-} from "../ble/flasher";
+import { ensureRuntimeRunning, stopUserProgram, type FlashProgress } from "../ble/flasher";
 import {
   StdoutTelemetryDemuxer,
   decodeNativeForceSensorTelemetry,
@@ -52,24 +48,15 @@ import {
 
 const MAX_STDOUT_LINES = 500;
 
-function clearMotorRuntimeTelemetry(
-  motors: HubSnapshot["motors"]
-): HubSnapshot["motors"] {
-  const next: Partial<
-    Record<PortName, NonNullable<HubSnapshot["motors"][PortName]>>
-  > = {};
+function clearMotorRuntimeTelemetry(motors: HubSnapshot["motors"]): HubSnapshot["motors"] {
+  const next: Partial<Record<PortName, NonNullable<HubSnapshot["motors"][PortName]>>> = {};
   let changed = false;
   for (const port of PORT_NAMES) {
     const motor = motors[port];
     if (!motor) {
       continue;
     }
-    if (
-      motor.hasTelemetry ||
-      (motor.rawOffset ?? 0) !== 0 ||
-      motor.busy ||
-      motor.stalled
-    ) {
+    if (motor.hasTelemetry || (motor.rawOffset ?? 0) !== 0 || motor.busy || motor.stalled) {
       changed = true;
       next[port] = {
         ...motor,
@@ -136,10 +123,7 @@ export class Hub {
     this.capabilities = capabilities;
     this.pnpId = pnpId;
 
-    const heartbeatIntervalMs = Math.min(
-      150,
-      Math.max(50, Math.floor(watchdogTimeoutMs / 3))
-    );
+    const heartbeatIntervalMs = Math.min(150, Math.max(50, Math.floor(watchdogTimeoutMs / 3)));
 
     this.scheduler = new CommandScheduler(transport, {
       maxWriteSize: capabilities.maxWriteSize,
@@ -207,11 +191,7 @@ export class Hub {
   }
 
   shutdown(): Promise<AckPacket> {
-    return this.scheduler.enqueue(
-      "hub:system",
-      HOST_OPCODE.SHUTDOWN,
-      encodeShutdownPayload()
-    );
+    return this.scheduler.enqueue("hub:system", HOST_OPCODE.SHUTDOWN, encodeShutdownPayload());
   }
 
   /**
@@ -282,11 +262,7 @@ export class Hub {
     }
     this.store.update((prev) => {
       const nextMotors = clearMotorRuntimeTelemetry(prev.motors);
-      if (
-        !prev.programRunning &&
-        !prev.watchdogTripped &&
-        nextMotors === prev.motors
-      ) {
+      if (!prev.programRunning && !prev.watchdogTripped && nextMotors === prev.motors) {
         return prev;
       }
       return {
@@ -335,18 +311,10 @@ export class Hub {
     }
 
     this.store.update((prev) => {
-      const nextPorts: Partial<
-        Record<PortName, (typeof prev.ports)[PortName]>
-      > = {};
-      const nextMotors: Partial<
-        Record<PortName, (typeof prev.motors)[PortName]>
-      > = {};
-      const nextForceSensors: Partial<
-        Record<PortName, (typeof prev.forceSensors)[PortName]>
-      > = {};
-      const nextColorSensors: Partial<
-        Record<PortName, (typeof prev.colorSensors)[PortName]>
-      > = {};
+      const nextPorts: Partial<Record<PortName, (typeof prev.ports)[PortName]>> = {};
+      const nextMotors: Partial<Record<PortName, (typeof prev.motors)[PortName]>> = {};
+      const nextForceSensors: Partial<Record<PortName, (typeof prev.forceSensors)[PortName]>> = {};
+      const nextColorSensors: Partial<Record<PortName, (typeof prev.colorSensors)[PortName]>> = {};
       const nextUltrasonicSensors: Partial<
         Record<PortName, (typeof prev.ultrasonicSensors)[PortName]>
       > = {};
@@ -354,11 +322,7 @@ export class Hub {
         Record<PortName, (typeof prev.colorDistanceSensors)[PortName]>
       > = {};
 
-      for (
-        let i = 0;
-        i < decoded.devices.length && i < PORT_NAMES.length;
-        i++
-      ) {
+      for (let i = 0; i < decoded.devices.length && i < PORT_NAMES.length; i++) {
         const port = PORT_NAMES[i]!;
         const deviceType = decoded.devices[i]!;
         const nativeInfo = prev.nativePorts[port];
@@ -378,8 +342,7 @@ export class Hub {
                   limits: prevMotor?.limits ?? null,
                   hasTelemetry: false,
                   rawOffset: 0,
-                  ...(nativeInfo &&
-                  isMotorWithRotationSensorDeviceId(nativeInfo.deviceId)
+                  ...(nativeInfo && isMotorWithRotationSensorDeviceId(nativeInfo.deviceId)
                     ? {
                         deviceId: nativeInfo.deviceId,
                         deviceName: nativeInfo.deviceName,
@@ -520,8 +483,7 @@ export class Hub {
       }
 
       const prevSnap = this.store.getSnapshot();
-      const programStopped =
-        prevSnap.programRunning && !event.isUserProgramRunning;
+      const programStopped = prevSnap.programRunning && !event.isUserProgramRunning;
       if (programStopped) {
         this.scheduler.stopHeartbeat();
         this.scheduler.failAllPending(new Error("User program stopped on hub"));
@@ -535,12 +497,8 @@ export class Hub {
           ...prev,
           nativeTelemetryActive: event.isTelemetryActive,
           programRunning: event.isUserProgramRunning,
-          watchdogTripped: event.isUserProgramRunning
-            ? prev.watchdogTripped
-            : false,
-          motors: programStopped
-            ? clearMotorRuntimeTelemetry(prev.motors)
-            : prev.motors,
+          watchdogTripped: event.isUserProgramRunning ? prev.watchdogTripped : false,
+          motors: programStopped ? clearMotorRuntimeTelemetry(prev.motors) : prev.motors,
           lastUpdatedAt: Date.now(),
         }));
       }
@@ -574,21 +532,14 @@ export class Hub {
     }
 
     this.store.update((prev) => {
-      let nextPorts: Partial<
-        Record<PortName, (typeof prev.ports)[PortName]>
-      > | null = null;
-      let nextNativePorts: Partial<
-        Record<PortName, (typeof prev.nativePorts)[PortName]>
-      > | null = null;
-      let nextMotors: Partial<
-        Record<PortName, (typeof prev.motors)[PortName]>
-      > | null = null;
-      let nextForceSensors: Partial<
-        Record<PortName, (typeof prev.forceSensors)[PortName]>
-      > | null = null;
-      let nextColorSensors: Partial<
-        Record<PortName, (typeof prev.colorSensors)[PortName]>
-      > | null = null;
+      let nextPorts: Partial<Record<PortName, (typeof prev.ports)[PortName]>> | null = null;
+      let nextNativePorts: Partial<Record<PortName, (typeof prev.nativePorts)[PortName]>> | null =
+        null;
+      let nextMotors: Partial<Record<PortName, (typeof prev.motors)[PortName]>> | null = null;
+      let nextForceSensors: Partial<Record<PortName, (typeof prev.forceSensors)[PortName]>> | null =
+        null;
+      let nextColorSensors: Partial<Record<PortName, (typeof prev.colorSensors)[PortName]>> | null =
+        null;
       let nextUltrasonicSensors: Partial<
         Record<PortName, (typeof prev.ultrasonicSensors)[PortName]>
       > | null = null;
@@ -597,10 +548,7 @@ export class Hub {
       > | null = null;
       let changed = !prev.nativeTelemetryActive;
 
-      const clearOtherDevicesOnPort = (
-        port: PortName,
-        keep: DeviceTypeCode
-      ) => {
+      const clearOtherDevicesOnPort = (port: PortName, keep: DeviceTypeCode) => {
         if (keep !== DEVICE_TYPE.MOTOR) {
           this.motorMap.delete(port);
           if ((nextMotors ?? prev.motors)[port]) {
@@ -608,17 +556,11 @@ export class Hub {
             delete nextMotors[port];
           }
         }
-        if (
-          keep !== DEVICE_TYPE.FORCE_SENSOR &&
-          (nextForceSensors ?? prev.forceSensors)[port]
-        ) {
+        if (keep !== DEVICE_TYPE.FORCE_SENSOR && (nextForceSensors ?? prev.forceSensors)[port]) {
           nextForceSensors ??= { ...prev.forceSensors };
           delete nextForceSensors[port];
         }
-        if (
-          keep !== DEVICE_TYPE.COLOR_SENSOR &&
-          (nextColorSensors ?? prev.colorSensors)[port]
-        ) {
+        if (keep !== DEVICE_TYPE.COLOR_SENSOR && (nextColorSensors ?? prev.colorSensors)[port]) {
           nextColorSensors ??= { ...prev.colorSensors };
           delete nextColorSensors[port];
         }
@@ -709,10 +651,7 @@ export class Hub {
           }
 
           if (!this.motorMap.has(port)) {
-            this.motorMap.set(
-              port,
-              new Motor(port, this.scheduler, this.store)
-            );
+            this.motorMap.set(port, new Motor(port, this.scheduler, this.store));
           }
 
           if (prev.ports[port] !== DEVICE_TYPE.MOTOR) {
@@ -736,10 +675,7 @@ export class Hub {
               speed: decoded.speed ?? existing?.speed ?? 0,
               load: existing?.load ?? 0,
               stalled: decoded.stalled ?? existing?.stalled ?? false,
-              busy:
-                decoded.done !== null
-                  ? !decoded.done
-                  : (existing?.busy ?? false),
+              busy: decoded.done !== null ? !decoded.done : (existing?.busy ?? false),
               limits: existing?.limits ?? null,
               hasTelemetry: existing?.hasTelemetry ?? false,
               rawOffset: existing?.rawOffset ?? 0,
@@ -763,8 +699,7 @@ export class Hub {
         forceSensors: nextForceSensors ?? prev.forceSensors,
         colorSensors: nextColorSensors ?? prev.colorSensors,
         ultrasonicSensors: nextUltrasonicSensors ?? prev.ultrasonicSensors,
-        colorDistanceSensors:
-          nextColorDistanceSensors ?? prev.colorDistanceSensors,
+        colorDistanceSensors: nextColorDistanceSensors ?? prev.colorDistanceSensors,
         lastUpdatedAt: Date.now(),
       };
     });
@@ -840,8 +775,7 @@ export class Hub {
             limits: null,
             hasTelemetry: false,
             rawOffset: 0,
-            ...(nativeInfo &&
-            isMotorWithRotationSensorDeviceId(nativeInfo.deviceId)
+            ...(nativeInfo && isMotorWithRotationSensorDeviceId(nativeInfo.deviceId)
               ? {
                   deviceId: nativeInfo.deviceId,
                   deviceName: nativeInfo.deviceName,
@@ -888,8 +822,7 @@ export class Hub {
             limits: null,
             hasTelemetry: false,
             rawOffset: 0,
-            ...(nativeInfo &&
-            isMotorWithRotationSensorDeviceId(nativeInfo.deviceId)
+            ...(nativeInfo && isMotorWithRotationSensorDeviceId(nativeInfo.deviceId)
               ? {
                   deviceId: nativeInfo.deviceId,
                   deviceName: nativeInfo.deviceName,
@@ -940,8 +873,7 @@ export class Hub {
                 touched: packet.touched,
                 pressed: packet.pressed,
                 peakForceN: Math.max(existing?.peakForceN ?? 0, packet.forceN),
-                deviceId:
-                  existing?.deviceId ?? LEGO_DEVICE_TYPE_ID.SPIKE_FORCE_SENSOR,
+                deviceId: existing?.deviceId ?? LEGO_DEVICE_TYPE_ID.SPIKE_FORCE_SENSOR,
                 deviceName: existing?.deviceName ?? "Force Sensor",
               },
             },
@@ -971,8 +903,7 @@ export class Hub {
                 reflection: packet.reflection,
                 colorCode: packet.colorCode,
                 colorName: getSensorColorName(packet.colorCode),
-                deviceId:
-                  existing?.deviceId ?? LEGO_DEVICE_TYPE_ID.SPIKE_COLOR_SENSOR,
+                deviceId: existing?.deviceId ?? LEGO_DEVICE_TYPE_ID.SPIKE_COLOR_SENSOR,
                 deviceName: existing?.deviceName ?? "Color Sensor",
               },
             },
@@ -998,12 +929,9 @@ export class Hub {
               [port]: {
                 port,
                 distanceMm: packet.distanceMm,
-                minDistanceMm:
-                  packet.distanceMm < prevMin ? packet.distanceMm : prevMin,
+                minDistanceMm: packet.distanceMm < prevMin ? packet.distanceMm : prevMin,
                 presence: packet.presence,
-                deviceId:
-                  existing?.deviceId ??
-                  LEGO_DEVICE_TYPE_ID.SPIKE_ULTRASONIC_SENSOR,
+                deviceId: existing?.deviceId ?? LEGO_DEVICE_TYPE_ID.SPIKE_ULTRASONIC_SENSOR,
                 deviceName: existing?.deviceName ?? "Ultrasonic Sensor",
               },
             },
@@ -1034,8 +962,7 @@ export class Hub {
                 distancePct: packet.distancePct,
                 colorCode: packet.colorCode,
                 colorName: getSensorColorName(packet.colorCode),
-                deviceId:
-                  existing?.deviceId ?? LEGO_DEVICE_TYPE_ID.COLOR_DIST_SENSOR,
+                deviceId: existing?.deviceId ?? LEGO_DEVICE_TYPE_ID.COLOR_DIST_SENSOR,
                 deviceName: existing?.deviceName ?? "Color and Distance Sensor",
               },
             },
@@ -1050,10 +977,7 @@ export class Hub {
     }
   }
 
-  private applyPortDeviceType(
-    port: PortName,
-    deviceType: DeviceTypeCode
-  ): void {
+  private applyPortDeviceType(port: PortName, deviceType: DeviceTypeCode): void {
     if (deviceType === DEVICE_TYPE.MOTOR) {
       if (!this.motorMap.has(port)) {
         this.motorMap.set(port, new Motor(port, this.scheduler, this.store));
@@ -1098,18 +1022,14 @@ export class Hub {
           limits: null,
           hasTelemetry: false,
           rawOffset: 0,
-          ...(nativeInfo &&
-          isMotorWithRotationSensorDeviceId(nativeInfo.deviceId)
+          ...(nativeInfo && isMotorWithRotationSensorDeviceId(nativeInfo.deviceId)
             ? {
                 deviceId: nativeInfo.deviceId,
                 deviceName: nativeInfo.deviceName,
               }
             : {}),
         };
-      } else if (
-        deviceType === DEVICE_TYPE.FORCE_SENSOR &&
-        !nextForceSensors[port]
-      ) {
+      } else if (deviceType === DEVICE_TYPE.FORCE_SENSOR && !nextForceSensors[port]) {
         nextForceSensors[port] = {
           port,
           forceN: 0,
@@ -1120,10 +1040,7 @@ export class Hub {
           deviceId: LEGO_DEVICE_TYPE_ID.SPIKE_FORCE_SENSOR,
           deviceName: "Force Sensor",
         };
-      } else if (
-        deviceType === DEVICE_TYPE.COLOR_SENSOR &&
-        !nextColorSensors[port]
-      ) {
+      } else if (deviceType === DEVICE_TYPE.COLOR_SENSOR && !nextColorSensors[port]) {
         nextColorSensors[port] = {
           port,
           h: 0,
@@ -1135,10 +1052,7 @@ export class Hub {
           deviceId: LEGO_DEVICE_TYPE_ID.SPIKE_COLOR_SENSOR,
           deviceName: "Color Sensor",
         };
-      } else if (
-        deviceType === DEVICE_TYPE.ULTRASONIC_SENSOR &&
-        !nextUltrasonicSensors[port]
-      ) {
+      } else if (deviceType === DEVICE_TYPE.ULTRASONIC_SENSOR && !nextUltrasonicSensors[port]) {
         nextUltrasonicSensors[port] = {
           port,
           distanceMm: 2000,
@@ -1188,9 +1102,7 @@ export class Hub {
     this.store.update((prev) => {
       const merged = [...prev.stdout, ...parts];
       const trimmed =
-        merged.length > MAX_STDOUT_LINES
-          ? merged.slice(merged.length - MAX_STDOUT_LINES)
-          : merged;
+        merged.length > MAX_STDOUT_LINES ? merged.slice(merged.length - MAX_STDOUT_LINES) : merged;
       return {
         ...prev,
         stdout: trimmed,
@@ -1219,35 +1131,22 @@ export async function connectHub(options: ConnectHubOptions): Promise<Hub> {
   const pnpId = parsePnpId(pnpBytes);
   const capabilities = parseCapabilities(capBytes);
 
-  const { helloPayload, flashed } = await ensureRuntimeRunning(
-    transport,
-    capabilities,
-    {
-      fastStart: options.fastStart ?? false,
-      helloTimeoutMs: options.helloTimeoutMs,
-      postFlashHelloTimeoutMs: options.postFlashHelloTimeoutMs,
-      onFlashProgress: options.onFlashProgress,
-    }
-  );
+  const { helloPayload, flashed } = await ensureRuntimeRunning(transport, capabilities, {
+    fastStart: options.fastStart ?? false,
+    helloTimeoutMs: options.helloTimeoutMs,
+    postFlashHelloTimeoutMs: options.postFlashHelloTimeoutMs,
+    onFlashProgress: options.onFlashProgress,
+  });
 
   const decoded = decodeTelemetryPacket(helloPayload);
   if (!decoded || decoded.type !== "hello") {
     throw new Error("Failed to decode HELLO packet from hub.");
   }
 
-  const hub = new Hub(
-    transport,
-    capabilities,
-    pnpId,
-    decoded,
-    flashed,
-    watchdogTimeoutMs
-  );
+  const hub = new Hub(transport, capabilities, pnpId, decoded, flashed, watchdogTimeoutMs);
 
   // Opt in to Pybricks v4.1+ native firmware telemetry (best-effort; older firmware rejects 0x08).
-  await hub
-    .setNativeTelemetryLevel(PYBRICKS_TELEMETRY_LEVEL.MINIMAL)
-    .catch(() => {});
+  await hub.setNativeTelemetryLevel(PYBRICKS_TELEMETRY_LEVEL.MINIMAL).catch(() => {});
 
   return hub;
 }
