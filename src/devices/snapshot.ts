@@ -30,6 +30,16 @@ export interface HubLightSnapshot {
   readonly v: number;
 }
 
+export interface HubDisplaySnapshot {
+  /** 25 brightness values (0-100) in row-major order (row * 5 + col). */
+  readonly pixels: readonly number[];
+}
+
+export interface HubSpeakerSnapshot {
+  readonly volume: number;
+  readonly playing: boolean;
+}
+
 export interface MotorLimitsSnapshot {
   readonly speed: number;
   readonly acceleration: number;
@@ -119,6 +129,8 @@ export interface HubSnapshot {
   readonly battery: HubBatterySnapshot;
   readonly imu: HubImuSnapshot;
   readonly light: HubLightSnapshot;
+  readonly display: HubDisplaySnapshot;
+  readonly speaker: HubSpeakerSnapshot;
   readonly ports: Readonly<Partial<Record<PortName, DeviceTypeCode>>>;
   readonly nativePorts: Readonly<Partial<Record<PortName, NativePortTelemetrySnapshot>>>;
   readonly motors: Readonly<Partial<Record<PortName, MotorSnapshot>>>;
@@ -224,6 +236,8 @@ export function createInitialSnapshot(
     battery: { voltageMv: 0, percentage: 0 },
     imu: { pitch: 0, roll: 0, heading: 0 },
     light: { on: false, h: 200, s: 100, v: 100 },
+    display: { pixels: new Array<number>(25).fill(0) },
+    speaker: { volume: 100, playing: false },
     ports,
     nativePorts: {},
     motors,

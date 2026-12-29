@@ -14,6 +14,11 @@ export const HOST_OPCODE = {
   MOTOR_TRACK_TARGET: 0x35,
   MOTOR_RUN_TARGET: 0x36,
   MOTOR_RUN_UNTIL_STALLED: 0x37,
+  DISPLAY_IMAGE: 0x40,
+  DISPLAY_PIXEL: 0x41,
+  DISPLAY_OFF: 0x42,
+  SPEAKER_VOLUME: 0x50,
+  SPEAKER_PLAY: 0x51,
 } as const;
 
 export type HostOpcode = (typeof HOST_OPCODE)[keyof typeof HOST_OPCODE];

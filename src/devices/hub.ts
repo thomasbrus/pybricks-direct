@@ -38,7 +38,7 @@ import {
 } from "../protocol/constants";
 import { CommandScheduler } from "../protocol/scheduler";
 import type { BleTransport } from "../transport/types";
-import { HubBattery, HubImu, HubLight, Motor } from "./devices";
+import { HubBattery, HubDisplay, HubImu, HubLight, HubSpeaker, Motor } from "./devices";
 import {
   SnapshotStore,
   createInitialSnapshot,
@@ -97,6 +97,8 @@ export interface StartProgramOptions {
 
 export class Hub {
   readonly light: HubLight;
+  readonly display: HubDisplay;
+  readonly speaker: HubSpeaker;
   readonly battery: HubBattery;
   readonly imu: HubImu;
   readonly capabilities: HubCapabilities;
@@ -145,6 +147,8 @@ export class Hub {
     );
 
     this.light = new HubLight(this.scheduler, this.store);
+    this.display = new HubDisplay(this.scheduler, this.store);
+    this.speaker = new HubSpeaker(this.scheduler, this.store);
     this.battery = new HubBattery(this.store);
     this.imu = new HubImu(this.store);
 
@@ -262,13 +266,19 @@ export class Hub {
     }
     this.store.update((prev) => {
       const nextMotors = clearMotorRuntimeTelemetry(prev.motors);
-      if (!prev.programRunning && !prev.watchdogTripped && nextMotors === prev.motors) {
+      if (
+        !prev.programRunning &&
+        !prev.watchdogTripped &&
+        !prev.speaker.playing &&
+        nextMotors === prev.motors
+      ) {
         return prev;
       }
       return {
         ...prev,
         programRunning: false,
         watchdogTripped: false,
+        speaker: prev.speaker.playing ? { ...prev.speaker, playing: false } : prev.speaker,
         motors: nextMotors,
         lastUpdatedAt: Date.now(),
       };
@@ -721,6 +731,7 @@ export class Hub {
         this.store.update((prev) => ({
           ...prev,
           watchdogTripped: true,
+          speaker: prev.speaker.playing ? { ...prev.speaker, playing: false } : prev.speaker,
           lastUpdatedAt: Date.now(),
         }));
         break;

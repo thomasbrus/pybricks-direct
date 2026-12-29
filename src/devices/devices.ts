@@ -1,4 +1,10 @@
 import {
+  DISPLAY_MATRIX_SIZE,
+  DISPLAY_PIXEL_COUNT,
+  SPEAKER_DURATION_INDEFINITE,
+  encodeDisplayImagePayload,
+  encodeDisplayOffPayload,
+  encodeDisplayPixelPayload,
   encodeLightOffPayload,
   encodeLightOnPayload,
   encodeMotorDcPayload,
@@ -9,7 +15,10 @@ import {
   encodeMotorRunUntilStalledPayload,
   encodeMotorStopPayload,
   encodeMotorTrackTargetPayload,
+  encodeSpeakerPlayPayload,
+  encodeSpeakerVolumePayload,
   type AckPacket,
+  type SpeakerTone,
 } from "../protocol/codec";
 import {
   HOST_OPCODE,
@@ -71,6 +80,328 @@ export class HubLight {
       return this.scheduler.enqueue("hub:light", HOST_OPCODE.LIGHT_OFF, payload);
     }
     this.scheduler.coalesce("hub:light", HOST_OPCODE.LIGHT_OFF, payload);
+  }
+}
+
+export type DisplayImageInput = ArrayLike<number> | readonly (readonly number[])[];
+
+function normalizeDisplayPixels(image: DisplayImageInput): number[] {
+  const flat: number[] = [];
+  if (Array.isArray(image) && image.length === DISPLAY_MATRIX_SIZE && Array.isArray(image[0])) {
+    for (let r = 0; r < DISPLAY_MATRIX_SIZE; r++) {
+      const row = image[r] as readonly number[];
+      if (!Array.isArray(row) || row.length !== DISPLAY_MATRIX_SIZE) {
+        throw new RangeError(
+          `Display image row ${r} must have ${DISPLAY_MATRIX_SIZE} columns, got ${row?.length ?? 0}`
+        );
+      }
+      for (let c = 0; c < DISPLAY_MATRIX_SIZE; c++) {
+        flat.push(Math.max(0, Math.min(100, Math.round(row[c] ?? 0))));
+      }
+    }
+    return flat;
+  }
+
+  const arrayLike = image as ArrayLike<number>;
+  if (arrayLike.length !== DISPLAY_PIXEL_COUNT) {
+    throw new RangeError(
+      `Display image must be a 5x5 matrix or a 25-element array, got length ${arrayLike.length}`
+    );
+  }
+  for (let i = 0; i < DISPLAY_PIXEL_COUNT; i++) {
+    flat.push(Math.max(0, Math.min(100, Math.round(arrayLike[i] ?? 0))));
+  }
+  return flat;
+}
+
+export class HubDisplay {
+  private readonly scheduler: CommandScheduler;
+  private readonly store: SnapshotStore;
+
+  constructor(scheduler: CommandScheduler, store: SnapshotStore) {
+    this.scheduler = scheduler;
+    this.store = store;
+  }
+
+  get pixels(): readonly number[] {
+    return this.store.getSnapshot().display.pixels;
+  }
+
+  image(matrix: DisplayImageInput): void;
+  image(matrix: DisplayImageInput, options: { delivery: "queued" }): Promise<AckPacket>;
+  image(matrix: DisplayImageInput, options?: { delivery?: "coalesce" }): void;
+  image(matrix: DisplayImageInput, options?: DeliveryOptions): void | Promise<AckPacket> {
+    const pixels = normalizeDisplayPixels(matrix);
+    const payload = encodeDisplayImagePayload(pixels);
+    this.store.update((prev) => ({
+      ...prev,
+      display: { pixels },
+      lastUpdatedAt: Date.now(),
+    }));
+    if (options?.delivery === "queued") {
+      return this.scheduler.enqueue("hub:display", HOST_OPCODE.DISPLAY_IMAGE, payload);
+    }
+    this.scheduler.coalesce("hub:display", HOST_OPCODE.DISPLAY_IMAGE, payload);
+  }
+
+  pixel(row: number, column: number, brightness?: number): void;
+  pixel(
+    row: number,
+    column: number,
+    brightness: number,
+    options: { delivery: "queued" }
+  ): Promise<AckPacket>;
+  pixel(
+    row: number,
+    column: number,
+    brightness?: number,
+    options?: { delivery?: "coalesce" }
+  ): void;
+  pixel(
+    row: number,
+    column: number,
+    brightness = 100,
+    options?: DeliveryOptions
+  ): void | Promise<AckPacket> {
+    const r = Math.max(0, Math.min(DISPLAY_MATRIX_SIZE - 1, Math.round(row)));
+    const c = Math.max(0, Math.min(DISPLAY_MATRIX_SIZE - 1, Math.round(column)));
+    const b = Math.max(0, Math.min(100, Math.round(brightness)));
+    const payload = encodeDisplayPixelPayload(r, c, b);
+    this.store.update((prev) => {
+      const nextPixels = prev.display.pixels.slice();
+      nextPixels[r * DISPLAY_MATRIX_SIZE + c] = b;
+      return {
+        ...prev,
+        display: { pixels: nextPixels },
+        lastUpdatedAt: Date.now(),
+      };
+    });
+    const resourceKey = `hub:display:pixel:${r}:${c}`;
+    if (options?.delivery === "queued") {
+      return this.scheduler.enqueue(resourceKey, HOST_OPCODE.DISPLAY_PIXEL, payload);
+    }
+    this.scheduler.coalesce(resourceKey, HOST_OPCODE.DISPLAY_PIXEL, payload);
+  }
+
+  off(): void;
+  off(options: { delivery: "queued" }): Promise<AckPacket>;
+  off(options?: { delivery?: "coalesce" }): void;
+  off(options?: DeliveryOptions): void | Promise<AckPacket> {
+    const payload = encodeDisplayOffPayload();
+    this.store.update((prev) => ({
+      ...prev,
+      display: { pixels: new Array<number>(DISPLAY_PIXEL_COUNT).fill(0) },
+      lastUpdatedAt: Date.now(),
+    }));
+    if (options?.delivery === "queued") {
+      return this.scheduler.enqueue("hub:display", HOST_OPCODE.DISPLAY_OFF, payload);
+    }
+    this.scheduler.coalesce("hub:display", HOST_OPCODE.DISPLAY_OFF, payload);
+  }
+}
+
+const NOTE_SEMITONES: Readonly<Record<string, number>> = {
+  C: 0,
+  D: 2,
+  E: 4,
+  F: 5,
+  G: 7,
+  A: 9,
+  B: 11,
+};
+
+const NOTE_REGEX = /^([A-GR])([#b])?(\d)?\/(\d+)(\.)?(_)?$/i;
+
+/**
+ * Parses Pybricks-style musical note strings (e.g. `["C4/8", "E4/8", "G4/4", "R/8"]`)
+ * into `(frequency, durationMs)` tone steps usable by both `hub.speaker.playTones`
+ * and browser Web Audio synthesizers.
+ */
+export function parseNotesToTones(notes: readonly string[], tempo = 120): SpeakerTone[] {
+  const safeTempo = Math.max(1, tempo);
+  const wholeNoteMs = 240_000 / safeTempo;
+  const tones: SpeakerTone[] = [];
+
+  for (let i = 0; i < notes.length; i++) {
+    const raw = notes[i]!.trim();
+    const match = NOTE_REGEX.exec(raw);
+    if (!match) {
+      throw new Error(`Invalid note syntax: "${raw}"`);
+    }
+
+    const letter = match[1]!.toUpperCase();
+    const accidental = match[2];
+    const octaveStr = match[3];
+    const denominator = Number(match[4]);
+    const dotted = match[5] === ".";
+    const tied = match[6] === "_";
+
+    if (!Number.isFinite(denominator) || denominator <= 0) {
+      throw new Error(`Invalid note duration in "${raw}"`);
+    }
+
+    let totalMs = wholeNoteMs / denominator;
+    if (dotted) {
+      totalMs *= 1.5;
+    }
+    const roundedMs = Math.max(1, Math.round(totalMs));
+
+    if (letter === "R") {
+      tones.push({ frequency: 0, durationMs: roundedMs });
+      continue;
+    }
+
+    if (!octaveStr) {
+      throw new Error(`Missing octave in note "${raw}"`);
+    }
+
+    const octave = Number(octaveStr);
+    const semitone =
+      NOTE_SEMITONES[letter]! + (accidental === "#" ? 1 : accidental === "b" ? -1 : 0);
+    const midi = (octave + 1) * 12 + semitone;
+    const frequency = Math.round(440 * 2 ** ((midi - 69) / 12));
+
+    const isLast = i === notes.length - 1;
+    if (!tied && !isLast && roundedMs > 25) {
+      const toneMs = Math.max(10, Math.round(roundedMs * 0.875));
+      const gapMs = Math.max(1, roundedMs - toneMs);
+      tones.push({ frequency, durationMs: toneMs });
+      tones.push({ frequency: 0, durationMs: gapMs });
+    } else {
+      tones.push({ frequency, durationMs: roundedMs });
+    }
+  }
+
+  return tones;
+}
+
+export class HubSpeaker {
+  private readonly scheduler: CommandScheduler;
+  private readonly store: SnapshotStore;
+  private playGeneration = 0;
+
+  constructor(scheduler: CommandScheduler, store: SnapshotStore) {
+    this.scheduler = scheduler;
+    this.store = store;
+  }
+
+  get volume(): number {
+    return this.store.getSnapshot().speaker.volume;
+  }
+
+  get playing(): boolean {
+    return this.store.getSnapshot().speaker.playing;
+  }
+
+  setVolume(volume: number): void;
+  setVolume(volume: number, options: { delivery: "queued" }): Promise<AckPacket>;
+  setVolume(volume: number, options?: { delivery?: "coalesce" }): void;
+  setVolume(volume: number, options?: DeliveryOptions): void | Promise<AckPacket> {
+    const clamped = Math.max(0, Math.min(100, Math.round(volume)));
+    const payload = encodeSpeakerVolumePayload(clamped);
+    this.store.update((prev) => ({
+      ...prev,
+      speaker: { ...prev.speaker, volume: clamped },
+      lastUpdatedAt: Date.now(),
+    }));
+    if (options?.delivery === "queued") {
+      return this.scheduler.enqueue("hub:speaker:volume", HOST_OPCODE.SPEAKER_VOLUME, payload);
+    }
+    this.scheduler.coalesce("hub:speaker:volume", HOST_OPCODE.SPEAKER_VOLUME, payload);
+  }
+
+  beep(frequency?: number, durationMs?: number): Promise<AckPacket>;
+  beep(frequency: number, durationMs: number, options: { delivery: "coalesce" }): void;
+  beep(
+    frequency?: number,
+    durationMs?: number,
+    options?: { delivery?: "queued" }
+  ): Promise<AckPacket>;
+  beep(frequency = 500, durationMs = 100, options?: DeliveryOptions): void | Promise<AckPacket> {
+    const isStopping = durationMs === 0 || frequency <= 0;
+    const tones: SpeakerTone[] = isStopping
+      ? []
+      : [
+          {
+            frequency,
+            durationMs: durationMs < 0 ? SPEAKER_DURATION_INDEFINITE : durationMs,
+          },
+        ];
+    if (options?.delivery === "coalesce") {
+      this.playTones(tones, { delivery: "coalesce" });
+      return;
+    }
+    return this.playTones(tones);
+  }
+
+  playTones(tones: readonly SpeakerTone[]): Promise<AckPacket>;
+  playTones(tones: readonly SpeakerTone[], options: { delivery: "coalesce" }): void;
+  playTones(tones: readonly SpeakerTone[], options?: { delivery?: "queued" }): Promise<AckPacket>;
+  playTones(tones: readonly SpeakerTone[], options?: DeliveryOptions): void | Promise<AckPacket> {
+    const payload = encodeSpeakerPlayPayload(tones);
+    const activeTones = tones.filter((t) => t.durationMs !== 0);
+    const hasAudio = activeTones.length > 0;
+    const isIndefinite =
+      hasAudio &&
+      (activeTones[0]!.durationMs < 0 ||
+        activeTones[0]!.durationMs === SPEAKER_DURATION_INDEFINITE);
+    const generation = ++this.playGeneration;
+
+    this.store.update((prev) => ({
+      ...prev,
+      speaker: { ...prev.speaker, playing: hasAudio },
+      lastUpdatedAt: Date.now(),
+    }));
+
+    if (options?.delivery === "coalesce") {
+      this.scheduler.coalesce("hub:speaker", HOST_OPCODE.SPEAKER_PLAY, payload);
+      return;
+    }
+
+    const expectDone = hasAudio && !isIndefinite;
+    const promise = this.scheduler.enqueue("hub:speaker", HOST_OPCODE.SPEAKER_PLAY, payload, {
+      expectDone,
+    });
+    if (expectDone) {
+      return promise.finally(() => {
+        if (this.playGeneration === generation) {
+          this.store.update((prev) =>
+            prev.speaker.playing
+              ? {
+                  ...prev,
+                  speaker: { ...prev.speaker, playing: false },
+                  lastUpdatedAt: Date.now(),
+                }
+              : prev
+          );
+        }
+      });
+    }
+    return promise;
+  }
+
+  playNotes(notes: readonly string[], tempo?: number): Promise<AckPacket>;
+  playNotes(notes: readonly string[], tempo: number, options: { delivery: "coalesce" }): void;
+  playNotes(
+    notes: readonly string[],
+    tempo?: number,
+    options?: { delivery?: "queued" }
+  ): Promise<AckPacket>;
+  playNotes(
+    notes: readonly string[],
+    tempo = 120,
+    options?: DeliveryOptions
+  ): void | Promise<AckPacket> {
+    const tones = parseNotesToTones(notes, tempo);
+    if (options?.delivery === "coalesce") {
+      this.playTones(tones, { delivery: "coalesce" });
+      return;
+    }
+    return this.playTones(tones);
+  }
+
+  stop(): Promise<AckPacket> {
+    return this.playTones([]);
   }
 }
 

@@ -12,6 +12,12 @@ ColorSensor = getattr(_pup, "ColorSensor", None)
 UltrasonicSensor = getattr(_pup, "UltrasonicSensor", None)
 ColorDistanceSensor = getattr(_pup, "ColorDistanceSensor", None)
 
+try:
+    _geom = __import__("pybricks.geometry", None, None, ("Matrix",))
+    Matrix = getattr(_geom, "Matrix", None)
+except Exception:
+    Matrix = None
+
 PROTOCOL_VERSION = 1
 RUNTIME_HASH = 0x00000000
 WATCHDOG_TIMEOUT_MS = 500
@@ -30,6 +36,11 @@ OP_MOTOR_RESET_ANGLE = 0x34
 OP_MOTOR_TRACK_TARGET = 0x35
 OP_MOTOR_RUN_TARGET = 0x36
 OP_MOTOR_RUN_UNTIL_STALLED = 0x37
+OP_DISPLAY_IMAGE = 0x40
+OP_DISPLAY_PIXEL = 0x41
+OP_DISPLAY_OFF = 0x42
+OP_SPEAKER_VOLUME = 0x50
+OP_SPEAKER_PLAY = 0x51
 
 PKT_HELLO = 0x01
 PKT_ACK = 0x02
@@ -429,9 +440,14 @@ def send_color_distance_sensor_state(port_idx, sensor):
 
 def main():
     hub, hub_type, ports = _init_hub()
+    display = getattr(hub, "display", None)
+    speaker = getattr(hub, "speaker", None)
     devices, device_types = _probe_ports(ports)
     active_seq = [0] * len(ports)
     stall_tasks = [None] * len(ports)
+    speaker_seq = 0
+    speaker_end_ms = None
+    speaker_queue = []
 
     # Boot manifest & initial static/slow telemetry
     send_hello(hub_type, device_types)
@@ -470,6 +486,33 @@ def main():
         if prev != 0:
             active_seq[port_idx] = 0
             send_ack(prev, STATUS_CANCELLED, 0)
+
+    def _speaker_silence():
+        if speaker is not None:
+            try:
+                speaker.beep(500, 0)
+            except Exception:
+                pass
+
+    def preempt_speaker():
+        nonlocal speaker_seq, speaker_end_ms
+        speaker_queue[:] = []
+        was_active = speaker_end_ms is not None
+        speaker_end_ms = None
+        if was_active:
+            _speaker_silence()
+        prev = speaker_seq
+        if prev != 0:
+            speaker_seq = 0
+            send_ack(prev, STATUS_CANCELLED, 0)
+
+    def _start_speaker_step(freq, duration_ms, now_ms):
+        nonlocal speaker_end_ms
+        if freq > 0:
+            speaker.beep(freq, -1)
+        else:
+            _speaker_silence()
+        speaker_end_ms = now_ms + duration_ms
 
     def clear_port(port_idx):
         if device_types[port_idx] == DEV_NONE and devices[port_idx] is None:
@@ -533,7 +576,7 @@ def main():
                 return False
 
     def handle_frame(seq, opcode, payload):
-        nonlocal last_rx_ms, watchdog_tripped
+        nonlocal last_rx_ms, watchdog_tripped, speaker_seq, speaker_end_ms
         last_rx_ms = watch.time()
         watchdog_tripped = False
 
@@ -557,6 +600,86 @@ def main():
         if opcode == OP_LIGHT_OFF:
             hub.light.off()
             send_ack(seq, STATUS_ACK, 0)
+            return
+
+        if OP_DISPLAY_IMAGE <= opcode <= OP_DISPLAY_OFF:
+            if display is None:
+                send_ack(seq, STATUS_ERR, 4)
+                return
+            try:
+                if opcode == OP_DISPLAY_IMAGE:
+                    if len(payload) < 25:
+                        send_ack(seq, STATUS_ERR, 1)
+                        return
+                    rows = [[payload[r * 5 + c] for c in range(5)] for r in range(5)]
+                    fn = getattr(display, "icon", None) or getattr(display, "image", None)
+                    if fn is not None:
+                        fn(Matrix(rows) if Matrix is not None else rows)
+                    else:
+                        for r in range(5):
+                            for c in range(5):
+                                display.pixel(r, c, payload[r * 5 + c])
+                elif opcode == OP_DISPLAY_PIXEL:
+                    if len(payload) < 3 or payload[0] > 4 or payload[1] > 4:
+                        send_ack(seq, STATUS_ERR, 1)
+                        return
+                    display.pixel(payload[0], payload[1], _clamp_u8(payload[2], 0, 100))
+                else:
+                    display.off()
+            except Exception:
+                send_ack(seq, STATUS_ERR, 4)
+                return
+            send_ack(seq, STATUS_ACK, 0)
+            return
+
+        if opcode == OP_SPEAKER_VOLUME or opcode == OP_SPEAKER_PLAY:
+            if speaker is None:
+                send_ack(seq, STATUS_ERR, 4)
+                return
+            try:
+                if opcode == OP_SPEAKER_VOLUME:
+                    if len(payload) < 1:
+                        send_ack(seq, STATUS_ERR, 1)
+                        return
+                    speaker.volume(_clamp_u8(payload[0], 0, 100))
+                    send_ack(seq, STATUS_ACK, 0)
+                    return
+
+                if len(payload) < 1 or len(payload) < 1 + payload[0] * 4:
+                    send_ack(seq, STATUS_ERR, 1)
+                    return
+                count = payload[0]
+                preempt_speaker()
+                if count == 0:
+                    _speaker_silence()
+                    send_ack(seq, STATUS_ACK, 0)
+                    return
+                steps = [
+                    ustruct.unpack_from("<HH", payload, 1 + i * 4)
+                    for i in range(count)
+                ]
+                steps = [s for s in steps if s[1] > 0]
+                if not steps:
+                    _speaker_silence()
+                    send_ack(seq, STATUS_ACK, 0)
+                    return
+                f0, d0 = steps[0]
+                if d0 == 0xFFFF:
+                    if f0 > 0:
+                        speaker.beep(f0, -1)
+                        speaker_end_ms = -1
+                    else:
+                        _speaker_silence()
+                    send_ack(seq, STATUS_ACK, 0)
+                    return
+                if len(steps) > 1:
+                    speaker_queue.extend(steps[1:])
+                _start_speaker_step(f0, d0, watch.time())
+                speaker_seq = seq
+                send_ack(seq, STATUS_ACK, 0)
+            except Exception:
+                preempt_speaker()
+                send_ack(seq, STATUS_ERR, 4)
             return
 
         if opcode == OP_MOTOR_RUN:
@@ -791,9 +914,26 @@ def main():
                 except OSError:
                     clear_port(idx)
 
+        # 3b. Advance non-blocking speaker playback
+        if speaker_end_ms is not None and speaker_end_ms >= 0 and now >= speaker_end_ms:
+            if len(speaker_queue) > 0:
+                next_freq, next_dur = speaker_queue.pop(0)
+                try:
+                    _start_speaker_step(next_freq, next_dur, now)
+                except Exception:
+                    preempt_speaker()
+            else:
+                _speaker_silence()
+                speaker_end_ms = None
+                if speaker_seq != 0:
+                    done_seq = speaker_seq
+                    speaker_seq = 0
+                    send_ack(done_seq, STATUS_DONE, 0)
+
         # 4. Dead-man's switch watchdog
         if not watchdog_tripped and (now - last_rx_ms) > WATCHDOG_TIMEOUT_MS:
             watchdog_tripped = True
+            preempt_speaker()
             for idx, dev in enumerate(devices):
                 if dev is not None and (
                     device_types[idx] == DEV_MOTOR or device_types[idx] == DEV_DCMOTOR

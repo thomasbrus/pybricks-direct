@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import {
   ACK_STATUS,
   DEVICE_TYPE,
+  HUB_TYPE,
   HubCommandCancelledError,
+  HubCommandError,
   PYBRICKS_COMMAND,
   PYBRICKS_EVENT,
   PYBRICKS_STATUS_FLAG,
@@ -438,6 +440,72 @@ describe("connectHub end-to-end", () => {
     await new Promise((r) => setTimeout(r, 80));
     expect(hub.snapshot.motors.B?.stalled).toBe(true);
     expect(motorB.angle).toBe(startAngleB);
+
+    await hub.disconnect();
+  });
+
+  it("controls the 5x5 LED display and speaker (including preemption and 20-byte BLE MTU)", async () => {
+    const transport = createSimulatedTransport({
+      requireFlash: false,
+      writeLatencyMs: 0,
+      maxWriteSize: 20,
+      hubType: HUB_TYPE.PRIME_HUB,
+    });
+    const hub = await connectHub({ transport, fastStart: true });
+
+    expect(hub.snapshot.hubType).toBe(HUB_TYPE.PRIME_HUB);
+    expect(hub.display.pixels).toEqual(new Array(25).fill(0));
+
+    // 5x5 2D matrix image over a 20-byte BLE MTU
+    const heart = [
+      [0, 100, 0, 100, 0],
+      [100, 100, 100, 100, 100],
+      [100, 100, 100, 100, 100],
+      [0, 100, 100, 100, 0],
+      [0, 0, 100, 0, 0],
+    ];
+    await hub.display.image(heart, { delivery: "queued" });
+    expect(hub.display.pixels).toEqual(heart.flat());
+
+    await hub.display.pixel(0, 0, 50, { delivery: "queued" });
+    expect(hub.display.pixels[0]).toBe(50);
+
+    await hub.display.off({ delivery: "queued" });
+    expect(hub.display.pixels).toEqual(new Array(25).fill(0));
+
+    // Speaker volume, timed beep, notes, and preemption
+    await hub.speaker.setVolume(65, { delivery: "queued" });
+    expect(hub.speaker.volume).toBe(65);
+
+    const beepAck = await hub.speaker.beep(660, 60);
+    expect(beepAck.status).toBe(ACK_STATUS.DONE);
+    expect(hub.speaker.playing).toBe(false);
+
+    const notesAck = await hub.speaker.playNotes(["C5/16", "E5/16"], 240);
+    expect(notesAck.status).toBe(ACK_STATUS.DONE);
+    expect(hub.speaker.playing).toBe(false);
+
+    const longBeep = hub.speaker.beep(440, 2000);
+    await new Promise((r) => setTimeout(r, 25));
+    expect(hub.speaker.playing).toBe(true);
+    await hub.speaker.stop();
+    await expect(longBeep).rejects.toBeInstanceOf(HubCommandCancelledError);
+    expect(hub.speaker.playing).toBe(false);
+
+    await hub.disconnect();
+  });
+
+  it("rejects queued display and speaker commands when unsupported by the hub", async () => {
+    const transport = createSimulatedTransport({
+      requireFlash: false,
+      writeLatencyMs: 0,
+      hasDisplay: false,
+      hasSpeaker: false,
+    });
+    const hub = await connectHub({ transport, fastStart: true });
+
+    await expect(hub.display.off({ delivery: "queued" })).rejects.toBeInstanceOf(HubCommandError);
+    await expect(hub.speaker.beep(500, 100)).rejects.toBeInstanceOf(HubCommandError);
 
     await hub.disconnect();
   });

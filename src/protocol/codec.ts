@@ -259,6 +259,76 @@ export function encodeMotorRunUntilStalledPayload(
   return new Uint8Array(buf);
 }
 
+export const DISPLAY_MATRIX_SIZE = 5;
+export const DISPLAY_PIXEL_COUNT = DISPLAY_MATRIX_SIZE * DISPLAY_MATRIX_SIZE;
+export const MAX_SPEAKER_TONES = 60;
+/** Sentinel durationMs value in SPEAKER_PLAY payloads for an indefinite tone. */
+export const SPEAKER_DURATION_INDEFINITE = 0xffff;
+
+export interface SpeakerTone {
+  /** Frequency in Hz (0 for rest/silence, otherwise 64..24000 Hz). */
+  readonly frequency: number;
+  /** Duration in milliseconds (> 0, or `SPEAKER_DURATION_INDEFINITE` for continuous tone). */
+  readonly durationMs: number;
+}
+
+export function encodeDisplayImagePayload(pixels: ArrayLike<number>): Uint8Array {
+  if (pixels.length !== DISPLAY_PIXEL_COUNT) {
+    throw new RangeError(
+      `Display image must have exactly ${DISPLAY_PIXEL_COUNT} pixels, got ${pixels.length}`
+    );
+  }
+  const buf = new Uint8Array(DISPLAY_PIXEL_COUNT);
+  for (let i = 0; i < DISPLAY_PIXEL_COUNT; i++) {
+    const value = pixels[i] ?? 0;
+    buf[i] = Math.max(0, Math.min(100, Math.round(value)));
+  }
+  return buf;
+}
+
+export function encodeDisplayPixelPayload(
+  row: number,
+  column: number,
+  brightness: number
+): Uint8Array {
+  const buf = new Uint8Array(3);
+  buf[0] = Math.max(0, Math.min(DISPLAY_MATRIX_SIZE - 1, Math.round(row)));
+  buf[1] = Math.max(0, Math.min(DISPLAY_MATRIX_SIZE - 1, Math.round(column)));
+  buf[2] = Math.max(0, Math.min(100, Math.round(brightness)));
+  return buf;
+}
+
+export function encodeDisplayOffPayload(): Uint8Array {
+  return EMPTY_PAYLOAD;
+}
+
+export function encodeSpeakerVolumePayload(volume: number): Uint8Array {
+  return new Uint8Array([Math.max(0, Math.min(100, Math.round(volume)))]);
+}
+
+export function encodeSpeakerPlayPayload(tones: readonly SpeakerTone[]): Uint8Array {
+  if (tones.length > MAX_SPEAKER_TONES) {
+    throw new RangeError(
+      `Speaker tone sequence exceeds maximum of ${MAX_SPEAKER_TONES} steps (got ${tones.length})`
+    );
+  }
+  const buf = new ArrayBuffer(1 + tones.length * 4);
+  const view = new DataView(buf);
+  view.setUint8(0, tones.length);
+  for (let i = 0; i < tones.length; i++) {
+    const tone = tones[i]!;
+    const freq =
+      tone.frequency <= 0 ? 0 : Math.max(64, Math.min(24000, Math.round(tone.frequency)));
+    const duration =
+      tone.durationMs < 0 || tone.durationMs === SPEAKER_DURATION_INDEFINITE
+        ? SPEAKER_DURATION_INDEFINITE
+        : Math.max(0, Math.min(SPEAKER_DURATION_INDEFINITE - 1, Math.round(tone.durationMs)));
+    view.setUint16(1 + i * 4, freq, true);
+    view.setUint16(1 + i * 4 + 2, duration, true);
+  }
+  return new Uint8Array(buf);
+}
+
 function clampInt16(value: number): number {
   return Math.max(-32768, Math.min(32767, Math.round(value)));
 }

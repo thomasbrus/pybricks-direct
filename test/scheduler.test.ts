@@ -7,6 +7,7 @@ import {
   HOST_OPCODE,
   HubCommandCancelledError,
   HubCommandError,
+  encodeDisplayImagePayload,
   encodeMotorRunPayload,
   encodeMotorStopPayload,
 } from "../src/protocol";
@@ -189,5 +190,29 @@ describe("CommandScheduler", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("chunks frames larger than maxWriteSize - 1 across multiple WRITE_STDIN packets", async () => {
+    const transport = new MockTransport({ maxWriteSize: 20 });
+    await transport.connect();
+    const scheduler = new CommandScheduler(transport, { maxWriteSize: 20 });
+
+    const pixels = Array.from({ length: 25 }, (_, i) => i * 4);
+    scheduler.coalesce("hub:display", HOST_OPCODE.DISPLAY_IMAGE, encodeDisplayImagePayload(pixels));
+
+    await new Promise((r) => setTimeout(r, 20));
+
+    // 4-byte header + 25-byte payload = 29 bytes -> 19 + 10 bytes across two <=20 byte writes
+    expect(transport.writes).toHaveLength(2);
+    for (const w of transport.writes) {
+      expect(w.length).toBeLessThanOrEqual(20);
+      expect(w[0]).toBe(PYBRICKS_COMMAND.WRITE_STDIN);
+    }
+
+    const frames = extractFrames(transport.writes);
+    expect(frames).toHaveLength(1);
+    expect(frames[0]!.opcode).toBe(HOST_OPCODE.DISPLAY_IMAGE);
+    expect(Array.from(frames[0]!.payload)).toEqual(pixels);
+    scheduler.dispose();
   });
 });

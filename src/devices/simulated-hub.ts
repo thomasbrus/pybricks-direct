@@ -15,6 +15,7 @@ import {
   MOTOR_STATE_FLAG,
   SENSOR_COLOR,
   type DeviceTypeCode,
+  type HubTypeCode,
   type SensorColorCode,
 } from "../protocol/constants";
 import { MockTransport } from "../transport/mock";
@@ -42,6 +43,12 @@ export interface SimulatedMotorMechanicalLimits {
 export interface SimulatedHubOptions {
   deviceId?: string;
   name?: string;
+  /** Optional simulated hub type code (defaults to TECHNIC_HUB). */
+  hubType?: HubTypeCode;
+  /** Whether the simulated hub supports the 5x5 LED matrix display (defaults to true). */
+  hasDisplay?: boolean;
+  /** Whether the simulated hub supports the speaker (defaults to true). */
+  hasSpeaker?: boolean;
   /** If true, first StartUserProgram times out or mismatches hash to exercise auto-flash. */
   requireFlash?: boolean;
   writeLatencyMs?: number;
@@ -168,6 +175,9 @@ export function createSimulatedTransport(options: SimulatedHubOptions = {}): Moc
     DEVICE_TYPE.ULTRASONIC_SENSOR,
     DEVICE_TYPE.FORCE_SENSOR,
   ];
+  const hubType = options.hubType ?? HUB_TYPE.TECHNIC_HUB;
+  const hasDisplay = options.hasDisplay ?? true;
+  const hasSpeaker = options.hasSpeaker ?? true;
   const watchdogTimeoutMs = options.watchdogTimeoutMs ?? 500;
   const lifecycleTiming = options.lifecycleTiming ?? {};
   const sleep = (ms: number): Promise<void> =>
@@ -181,6 +191,9 @@ export function createSimulatedTransport(options: SimulatedHubOptions = {}): Moc
   let tickTimer: ReturnType<typeof setInterval> | null = null;
   let simTimeSec = 0;
   let simForceN = 0;
+  let speakerActiveSeq = 0;
+  let speakerEndAt: number | null = null;
+  let speakerQueue: Array<{ frequency: number; durationMs: number }> = [];
 
   const parser = new FrameParser();
   const motors: Array<SimMotor | null> = devices.map((d, idx) =>
@@ -229,8 +242,21 @@ export function createSimulatedTransport(options: SimulatedHubOptions = {}): Moc
     }
   };
 
+  const preemptSpeaker = (transport: MockTransport) => {
+    speakerQueue = [];
+    speakerEndAt = null;
+    if (speakerActiveSeq !== 0) {
+      const prevSeq = speakerActiveSeq;
+      speakerActiveSeq = 0;
+      emitAck(transport, prevSeq, ACK_STATUS.CANCELLED);
+    }
+  };
+
   const stopLoop = () => {
     running = false;
+    speakerQueue = [];
+    speakerEndAt = null;
+    speakerActiveSeq = 0;
     if (tickTimer) {
       clearInterval(tickTimer);
       tickTimer = null;
@@ -248,7 +274,7 @@ export function createSimulatedTransport(options: SimulatedHubOptions = {}): Moc
           type: "hello",
           protocolVersion: PROTOCOL_VERSION,
           runtimeHash: 0x00000001,
-          hubType: HUB_TYPE.TECHNIC_HUB,
+          hubType,
           portCount: devices.length,
           devices,
         })
@@ -269,7 +295,7 @@ export function createSimulatedTransport(options: SimulatedHubOptions = {}): Moc
         type: "hello",
         protocolVersion: PROTOCOL_VERSION,
         runtimeHash: RUNTIME_HASH,
-        hubType: HUB_TYPE.TECHNIC_HUB,
+        hubType,
         portCount: devices.length,
         devices,
       })
@@ -340,8 +366,23 @@ export function createSimulatedTransport(options: SimulatedHubOptions = {}): Moc
         );
       }
 
+      if (speakerEndAt !== null && speakerEndAt >= 0 && Date.now() >= speakerEndAt) {
+        const nextStep = speakerQueue.shift();
+        if (nextStep) {
+          speakerEndAt = Date.now() + nextStep.durationMs;
+        } else {
+          speakerEndAt = null;
+          if (speakerActiveSeq !== 0) {
+            const doneSeq = speakerActiveSeq;
+            speakerActiveSeq = 0;
+            emitAck(transport, doneSeq, ACK_STATUS.DONE);
+          }
+        }
+      }
+
       if (!watchdogTripped && Date.now() - lastRxAt > watchdogTimeoutMs) {
         watchdogTripped = true;
+        preemptSpeaker(transport);
         motors.forEach((m, idx) => {
           if (m) {
             preemptMotor(transport, idx);
@@ -617,6 +658,87 @@ export function createSimulatedTransport(options: SimulatedHubOptions = {}): Moc
               case HOST_OPCODE.LIGHT_OFF:
                 emitAck(t, frame.seq, ACK_STATUS.ACK);
                 break;
+              case HOST_OPCODE.DISPLAY_IMAGE:
+                if (!hasDisplay) {
+                  emitAck(t, frame.seq, ACK_STATUS.ERR, 4);
+                  break;
+                }
+                if (frame.payload.length < 25) {
+                  emitAck(t, frame.seq, ACK_STATUS.ERR, 1);
+                  break;
+                }
+                emitAck(t, frame.seq, ACK_STATUS.ACK);
+                break;
+              case HOST_OPCODE.DISPLAY_PIXEL:
+                if (!hasDisplay) {
+                  emitAck(t, frame.seq, ACK_STATUS.ERR, 4);
+                  break;
+                }
+                if (frame.payload.length < 3 || frame.payload[0]! > 4 || frame.payload[1]! > 4) {
+                  emitAck(t, frame.seq, ACK_STATUS.ERR, 1);
+                  break;
+                }
+                emitAck(t, frame.seq, ACK_STATUS.ACK);
+                break;
+              case HOST_OPCODE.DISPLAY_OFF:
+                if (!hasDisplay) {
+                  emitAck(t, frame.seq, ACK_STATUS.ERR, 4);
+                  break;
+                }
+                emitAck(t, frame.seq, ACK_STATUS.ACK);
+                break;
+              case HOST_OPCODE.SPEAKER_VOLUME:
+                if (!hasSpeaker) {
+                  emitAck(t, frame.seq, ACK_STATUS.ERR, 4);
+                  break;
+                }
+                if (frame.payload.length < 1) {
+                  emitAck(t, frame.seq, ACK_STATUS.ERR, 1);
+                  break;
+                }
+                emitAck(t, frame.seq, ACK_STATUS.ACK);
+                break;
+              case HOST_OPCODE.SPEAKER_PLAY: {
+                if (!hasSpeaker) {
+                  emitAck(t, frame.seq, ACK_STATUS.ERR, 4);
+                  break;
+                }
+                if (frame.payload.length < 1) {
+                  emitAck(t, frame.seq, ACK_STATUS.ERR, 1);
+                  break;
+                }
+                const count = view.getUint8(0);
+                if (frame.payload.length < 1 + count * 4) {
+                  emitAck(t, frame.seq, ACK_STATUS.ERR, 1);
+                  break;
+                }
+                preemptSpeaker(t);
+                const steps: Array<{ frequency: number; durationMs: number }> = [];
+                for (let i = 0; i < count; i++) {
+                  const frequency = view.getUint16(1 + i * 4, true);
+                  const durationMs = view.getUint16(1 + i * 4 + 2, true);
+                  if (durationMs > 0) {
+                    steps.push({ frequency, durationMs });
+                  }
+                }
+                if (steps.length === 0) {
+                  emitAck(t, frame.seq, ACK_STATUS.ACK);
+                  break;
+                }
+                const first = steps.shift()!;
+                if (first.durationMs === 0xffff) {
+                  if (first.frequency > 0) {
+                    speakerEndAt = -1;
+                  }
+                  emitAck(t, frame.seq, ACK_STATUS.ACK);
+                  break;
+                }
+                speakerQueue = steps;
+                speakerEndAt = Date.now() + first.durationMs;
+                speakerActiveSeq = frame.seq;
+                emitAck(t, frame.seq, ACK_STATUS.ACK);
+                break;
+              }
               case HOST_OPCODE.MOTOR_RUN: {
                 const portIdx = view.getUint8(0);
                 const speed = view.getInt16(1, true);

@@ -329,18 +329,25 @@ export class CommandScheduler {
           this.pendingRpcs.set(item.seq, rpc);
         }
 
-        // Assemble WriteStdin payload: [0x06, ...frames]
-        const packet = new Uint8Array(1 + batchByteLen);
-        packet[0] = PYBRICKS_COMMAND.WRITE_STDIN;
-        let offset = 1;
+        // Assemble WriteStdin payload(s), chunking to maxStdinBytes so frames larger than
+        // maxWriteSize - 1 (e.g. 29-byte DISPLAY_IMAGE or multi-tone SPEAKER_PLAY_TONES on a
+        // 20-byte BLE MTU) never exceed the transport's write limit.
+        const combined = new Uint8Array(batchByteLen);
+        let offset = 0;
         for (const frame of batchFrames) {
-          packet.set(frame, offset);
+          combined.set(frame, offset);
           offset += frame.length;
         }
 
         try {
-          await this.transport.writeControl(packet);
-          this.lastSentAt = this.now();
+          for (let pos = 0; pos < combined.length; pos += maxStdinBytes) {
+            const slice = combined.subarray(pos, Math.min(combined.length, pos + maxStdinBytes));
+            const packet = new Uint8Array(1 + slice.length);
+            packet[0] = PYBRICKS_COMMAND.WRITE_STDIN;
+            packet.set(slice, 1);
+            await this.transport.writeControl(packet);
+            this.lastSentAt = this.now();
+          }
         } catch (error) {
           for (const item of batchedQueued) {
             this.clearRpc(item.seq);

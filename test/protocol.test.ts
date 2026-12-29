@@ -7,14 +7,21 @@ import {
   HUB_TYPE,
   MOTOR_STATE_FLAG,
   SENSOR_COLOR,
+  SPEAKER_DURATION_INDEFINITE,
   decodeTelemetryPacket,
+  encodeDisplayImagePayload,
+  encodeDisplayOffPayload,
+  encodeDisplayPixelPayload,
   encodeFrame,
   encodeLightOnPayload,
   encodeMotorResetAnglePayload,
   encodeMotorRunAnglePayload,
   encodeMotorRunPayload,
+  encodeSpeakerPlayPayload,
+  encodeSpeakerVolumePayload,
   encodeTelemetryPacket,
 } from "../src/protocol";
+import { parseNotesToTones } from "../src/devices";
 
 describe("FrameParser", () => {
   it("parses chunked frames and recovers from sync drift", () => {
@@ -193,5 +200,57 @@ describe("Telemetry codecs", () => {
       distancePct: 37,
       colorCode: SENSOR_COLOR.GREEN,
     });
+  });
+
+  it("encodes display and speaker payloads with clamping and validation", () => {
+    const img = encodeDisplayImagePayload([
+      -10, 0, 50, 100, 150, 0, 0, 0, 0, 0, 0, 0, 100, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 75,
+    ]);
+    expect(img.length).toBe(25);
+    expect(img[0]).toBe(0);
+    expect(img[2]).toBe(50);
+    expect(img[4]).toBe(100);
+    expect(img[24]).toBe(75);
+    expect(() => encodeDisplayImagePayload([1, 2, 3])).toThrow(RangeError);
+
+    expect(Array.from(encodeDisplayPixelPayload(2, 3, 120))).toEqual([2, 3, 100]);
+    expect(encodeDisplayOffPayload().length).toBe(0);
+
+    expect(Array.from(encodeSpeakerVolumePayload(130))).toEqual([100]);
+    expect(Array.from(encodeSpeakerPlayPayload([]))).toEqual([0]);
+
+    const indefinite = encodeSpeakerPlayPayload([{ frequency: 880, durationMs: -1 }]);
+    const indefiniteView = new DataView(indefinite.buffer);
+    expect(indefiniteView.getUint8(0)).toBe(1);
+    expect(indefiniteView.getUint16(1, true)).toBe(880);
+    expect(indefiniteView.getUint16(3, true)).toBe(SPEAKER_DURATION_INDEFINITE);
+
+    const tones = encodeSpeakerPlayPayload([
+      { frequency: 440, durationMs: 120 },
+      { frequency: 0, durationMs: 30 },
+      { frequency: 880, durationMs: 250 },
+    ]);
+    const tonesView = new DataView(tones.buffer);
+    expect(tonesView.getUint8(0)).toBe(3);
+    expect(tonesView.getUint16(1, true)).toBe(440);
+    expect(tonesView.getUint16(3, true)).toBe(120);
+    expect(tonesView.getUint16(5, true)).toBe(0);
+    expect(tonesView.getUint16(7, true)).toBe(30);
+    expect(tonesView.getUint16(9, true)).toBe(880);
+    expect(tonesView.getUint16(11, true)).toBe(250);
+  });
+
+  it("parses Pybricks musical note syntax into tones", () => {
+    const tones = parseNotesToTones(["A4/4_", "C#5/8.", "R/8", "Bb4/4"], 120);
+    // At 120 BPM: quarter note = 500ms, dotted eighth = 375ms, eighth = 250ms
+    expect(tones[0]).toEqual({ frequency: 440, durationMs: 500 }); // tied, no articulation gap
+    expect(tones[1]).toEqual({ frequency: 554, durationMs: 328 }); // C#5 dotted 8th (87.5%)
+    expect(tones[2]).toEqual({ frequency: 0, durationMs: 47 }); // gap
+    expect(tones[3]).toEqual({ frequency: 0, durationMs: 250 }); // rest
+    expect(tones[4]).toEqual({ frequency: 466, durationMs: 500 }); // last note, no trailing gap
+    expect(tones).toHaveLength(5);
+
+    expect(() => parseNotesToTones(["Z4/4"])).toThrow(/Invalid note syntax/);
+    expect(() => parseNotesToTones(["C/4"])).toThrow(/Missing octave/);
   });
 });

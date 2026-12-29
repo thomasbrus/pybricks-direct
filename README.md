@@ -52,13 +52,28 @@ console.log(`Battery: ${hub.battery.percentage}% (${hub.battery.voltageMv} mV)`)
 console.log(`IMU: pitch=${hub.imu.pitch}° roll=${hub.imu.roll}° heading=${hub.imu.heading}°`);
 ```
 
-### Control motors and status light
+### Control motors, status light, display, and speaker
 
-Continuous commands (`run`, `dc`, `trackTarget`, `light.on`) coalesce automatically so rapid updates from sliders or gamepads don't back up over BLE. Positioning commands (`runAngle`, `runTarget`, `runUntilStalled`, `stop`) return a `Promise` that resolves when the move finishes:
+Continuous commands (`run`, `dc`, `trackTarget`, `light.on`, `display.image`) coalesce automatically so rapid updates from sliders or gamepads don't back up over BLE. Positioning and audio commands (`runAngle`, `runTarget`, `runUntilStalled`, `stop`, `speaker.beep`, `speaker.playNotes`) return a `Promise` that resolves when the action finishes:
 
 ```ts
 // Set the hub status light (HSV: h 0-360, s 0-100, v 0-100)
 hub.light.on({ h: 200, s: 100, v: 100 });
+
+// Render on the 5x5 LED matrix (SPIKE Prime / Robot Inventor hubs)
+hub.display.image([
+  [0, 100, 0, 100, 0],
+  [0, 0, 0, 0, 0],
+  [100, 0, 0, 0, 100],
+  [0, 100, 100, 100, 0],
+  [0, 0, 0, 0, 0],
+]);
+hub.display.pixel(0, 0, 50);
+
+// Play non-blocking tones or Pybricks-style notes on the hub speaker
+hub.speaker.setVolume(80);
+await hub.speaker.beep(660, 120);
+await hub.speaker.playNotes(["C5/8", "E5/8", "G5/4"], 140);
 
 const motor = hub.motor("A");
 
@@ -76,6 +91,7 @@ motor.dc(50); // Raw duty cycle (-100 to 100%)
 motor.trackTarget(45); // Smoothly track a moving target angle
 
 await motor.stop("brake");
+hub.display.off();
 hub.light.off();
 ```
 
