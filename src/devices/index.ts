@@ -1,3 +1,4 @@
+export * from "./battery";
 export * from "./devices";
 export * from "./hub";
 export * from "./simulated-hub";

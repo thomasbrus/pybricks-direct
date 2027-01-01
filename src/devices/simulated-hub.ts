@@ -19,6 +19,7 @@ import {
   type SensorColorCode,
 } from "../protocol/constants";
 import { MockTransport } from "../transport/mock";
+import { calculateBatteryPercentage } from "./battery";
 
 export interface SimulatedLifecycleTiming {
   /** Delay for BLE connect/pairing before runtime check begins (ms). */
@@ -305,7 +306,7 @@ export function createSimulatedTransport(options: SimulatedHubOptions = {}): Moc
       wrapAppData({
         type: "hub_battery",
         voltageMv: 7820,
-        percentage: 76,
+        percentage: calculateBatteryPercentage(7820, hubType),
       })
     );
 
@@ -361,7 +362,7 @@ export function createSimulatedTransport(options: SimulatedHubOptions = {}): Moc
           wrapAppData({
             type: "hub_battery",
             voltageMv: 7820,
-            percentage: 76,
+            percentage: calculateBatteryPercentage(7820, hubType),
           })
         );
       }

@@ -10,6 +10,7 @@ import {
   PYBRICKS_COMMAND,
   PYBRICKS_EVENT,
   PYBRICKS_STATUS_FLAG,
+  calculateBatteryPercentage,
   connectHub,
   createSimulatedTransport,
   encodeTelemetryPacket,
@@ -595,6 +596,50 @@ describe("pybricks-direct architecture boundaries", () => {
     expect(hub.snapshot.colorDistanceSensors.B?.deviceName).toBe("Color and Distance Sensor");
     expect(hub.snapshot.colorDistanceSensors.B?.distancePct).toBeGreaterThanOrEqual(0);
 
+    await hub.disconnect();
+  });
+});
+
+describe("calculateBatteryPercentage", () => {
+  it("applies the 2S Li-ion discharge curve for Prime, Inventor, and Essential hubs", () => {
+    for (const hubType of [HUB_TYPE.PRIME_HUB, HUB_TYPE.INVENTOR_HUB, HUB_TYPE.ESSENTIAL_HUB]) {
+      expect(calculateBatteryPercentage(Number.NaN, hubType)).toBe(0);
+      expect(calculateBatteryPercentage(0, hubType)).toBe(0);
+      expect(calculateBatteryPercentage(6000, hubType)).toBe(0);
+      expect(calculateBatteryPercentage(6800, hubType)).toBe(5);
+      expect(calculateBatteryPercentage(7200, hubType)).toBe(10);
+      expect(calculateBatteryPercentage(7360, hubType)).toBe(20);
+      expect(calculateBatteryPercentage(7620, hubType)).toBe(50);
+      expect(calculateBatteryPercentage(7820, hubType)).toBe(67);
+      expect(calculateBatteryPercentage(8000, hubType)).toBe(80);
+      expect(calculateBatteryPercentage(8300, hubType)).toBe(100);
+      expect(calculateBatteryPercentage(8400, hubType)).toBe(100);
+    }
+
+    let previous = 0;
+    for (let mv = 5800; mv <= 8500; mv += 25) {
+      const pct = calculateBatteryPercentage(mv, HUB_TYPE.PRIME_HUB);
+      expect(pct).toBeGreaterThanOrEqual(previous);
+      previous = pct;
+    }
+  });
+
+  it("keeps linear 6000-8400 mV scaling for non-Li-ion hubs", () => {
+    expect(calculateBatteryPercentage(6000, HUB_TYPE.TECHNIC_HUB)).toBe(0);
+    expect(calculateBatteryPercentage(7200, HUB_TYPE.TECHNIC_HUB)).toBe(50);
+    expect(calculateBatteryPercentage(7820, HUB_TYPE.TECHNIC_HUB)).toBe(75);
+    expect(calculateBatteryPercentage(8400, HUB_TYPE.TECHNIC_HUB)).toBe(100);
+  });
+
+  it("uses the 2S Li-ion curve on simulated Prime hubs", async () => {
+    const transport = createSimulatedTransport({
+      requireFlash: false,
+      hubType: HUB_TYPE.PRIME_HUB,
+      writeLatencyMs: 0,
+    });
+    const hub = await connectHub({ transport });
+    await new Promise((r) => setTimeout(r, 100));
+    expect(hub.snapshot.battery).toEqual({ voltageMv: 7820, percentage: 67 });
     await hub.disconnect();
   });
 });

@@ -238,8 +238,39 @@ def _clamp_i32(val):
     return int(round(val))
 
 
-def _battery_pct(voltage_mv):
-    # Approximate 6xAA / Li-ion range (6000mV - 8400mV)
+# 2S Li-ion (7.3 V nominal) discharge curve for SPIKE Prime (4), Robot Inventor (5),
+# and SPIKE Essential (6) hubs, anchored to Pybricks' Li-ion thresholds (6000/6800/7200/8300 mV).
+_LIION_HUB_TYPES = (4, 5, 6)
+_LIION_2S_CURVE = (
+    (6000, 0),
+    (6800, 5),
+    (7200, 10),
+    (7360, 20),
+    (7440, 30),
+    (7520, 40),
+    (7620, 50),
+    (7740, 60),
+    (7860, 70),
+    (8000, 80),
+    (8160, 90),
+    (8300, 100),
+)
+
+
+def _battery_pct(voltage_mv, hub_type):
+    if hub_type in _LIION_HUB_TYPES:
+        if voltage_mv <= _LIION_2S_CURVE[0][0]:
+            return 0
+        if voltage_mv >= _LIION_2S_CURVE[-1][0]:
+            return 100
+        for i in range(1, len(_LIION_2S_CURVE)):
+            lo_v, lo_p = _LIION_2S_CURVE[i - 1]
+            hi_v, hi_p = _LIION_2S_CURVE[i]
+            if voltage_mv <= hi_v:
+                span = hi_v - lo_v
+                return lo_p + ((voltage_mv - lo_v) * (hi_p - lo_p) + span // 2) // span
+        return 100
+    # Approximate 6xAA / AAA range (6000mV - 8400mV)
     pct = int((voltage_mv - 6000) * 100 // 2400)
     if pct < 0:
         return 0
@@ -265,12 +296,12 @@ def send_hello(hub_type, device_types):
     send_app_data(header + bytes(device_types))
 
 
-def send_battery(hub):
+def send_battery(hub, hub_type):
     try:
         mv = int(hub.battery.voltage())
     except Exception:
         mv = 0
-    pct = _battery_pct(mv)
+    pct = _battery_pct(mv, hub_type)
     send_app_data(ustruct.pack("<BHB", PKT_BATTERY, mv & 0xFFFF, pct))
 
 
@@ -451,7 +482,7 @@ def main():
 
     # Boot manifest & initial static/slow telemetry
     send_hello(hub_type, device_types)
-    send_battery(hub)
+    send_battery(hub, hub_type)
     for idx, dev in enumerate(devices):
         if device_types[idx] == DEV_MOTOR and dev is not None:
             send_motor_limits(idx, dev)
@@ -993,7 +1024,7 @@ def main():
         # 6. Slow telemetry (20 s)
         if (now - last_battery_ms) >= 20000:
             last_battery_ms = now
-            send_battery(hub)
+            send_battery(hub, hub_type)
 
         wait(10)
 
